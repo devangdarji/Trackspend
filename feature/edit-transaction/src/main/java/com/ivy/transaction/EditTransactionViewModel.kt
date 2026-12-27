@@ -27,6 +27,7 @@ import com.ivy.data.model.primitive.AssociationId
 import com.ivy.data.model.primitive.NotBlankTrimmedString
 import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.TagRepository
+import com.ivy.data.repository.TransactionExtraCategoriesRepository
 import com.ivy.data.repository.TransactionRepository
 import com.ivy.data.repository.mapper.TagMapper
 import com.ivy.data.repository.mapper.TransactionMapper
@@ -107,6 +108,7 @@ class EditTransactionViewModel @Inject constructor(
     private val timeConverter: TimeConverter,
     private val timeProvider: TimeProvider,
     private val dateTimePicker: DateTimePicker,
+    private val extraCategoriesRepository: TransactionExtraCategoriesRepository,
 ) : ComposeViewModel<EditTransactionViewState, EditTransactionViewEvent>() {
 
     private var transactionType by mutableStateOf(TransactionType.EXPENSE)
@@ -123,6 +125,7 @@ class EditTransactionViewModel @Inject constructor(
     private var account by mutableStateOf<Account?>(null)
     private var toAccount by mutableStateOf<Account?>(null)
     private var category by mutableStateOf<Category?>(null)
+    private var extraCategories by mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private var amount by mutableDoubleStateOf(0.0)
     private var hasChanges by mutableStateOf(false)
     private var displayLoanHelper by mutableStateOf(EditTransactionDisplayLoan())
@@ -207,7 +210,8 @@ class EditTransactionViewModel @Inject constructor(
             backgroundProcessingStarted = getBackgroundProcessingStarted(),
             customExchangeRateState = getCustomExchangeRateState(),
             tags = getTags(),
-            transactionAssociatedTags = getTransactionAssociatedTags()
+            transactionAssociatedTags = getTransactionAssociatedTags(),
+            extraCategories = extraCategories,
         )
     }
 
@@ -321,6 +325,7 @@ class EditTransactionViewModel @Inject constructor(
             is EditTransactionViewEvent.OnAccountChanged -> onAccountChanged(event.newAccount)
             is EditTransactionViewEvent.OnAmountChanged -> onAmountChanged(event.newAmount)
             is EditTransactionViewEvent.OnCategoryChanged -> onCategoryChanged(event.newCategory)
+            is EditTransactionViewEvent.OnCategoriesChanged -> onCategoriesChanged(event.newCategories)
             is EditTransactionViewEvent.OnDescriptionChanged ->
                 onDescriptionChanged(event.newDescription)
 
@@ -393,6 +398,9 @@ class EditTransactionViewModel @Inject constructor(
         category = transaction.categoryId?.let {
             categoryRepository.findById(CategoryId(it))
         }
+        extraCategories = extraCategoriesRepository.extraCategoriesFor(transaction.id)
+            .mapNotNull { catId -> categoryRepository.findById(catId) }
+            .toImmutableList()
         amount = transaction.amount.toDouble()
 
         updateCurrency(account = selectedAccount)
@@ -612,6 +620,7 @@ class EditTransactionViewModel @Inject constructor(
             ioThread {
                 loadedTransaction?.let {
                     transactionRepo.deleteById(TransactionId(it.id))
+                    extraCategoriesRepository.deleteForTransaction(it.id)
                 }
                 closeScreen()
             }
@@ -635,6 +644,10 @@ class EditTransactionViewModel @Inject constructor(
                 tagRepository.findByIds(transactionAssociatedTags).forEach {
                     associateTagToTransaction(it, id)
                 }
+                extraCategoriesRepository.setExtraCategories(
+                    id,
+                    extraCategories.map { cat -> cat.id }
+                )
 
                 refreshWidget(WalletBalanceWidgetReceiver::class.java)
             }
@@ -661,6 +674,25 @@ class EditTransactionViewModel @Inject constructor(
         category = newCategory
 
         saveIfEditMode()
+
+        updateTitleSuggestions()
+    }
+
+    private fun onCategoriesChanged(selectedCategories: List<Category>) {
+        val primary = selectedCategories.firstOrNull()
+        val extras = selectedCategories.drop(1).toImmutableList()
+        loadedTransaction = loadedTransaction().copy(
+            categoryId = primary?.id?.value
+        )
+        category = primary
+        extraCategories = extras
+
+        viewModelScope.launch {
+            loadedTransaction?.id?.let { trnId ->
+                extraCategoriesRepository.setExtraCategories(trnId, extras.map { it.id })
+            }
+            saveIfEditMode()
+        }
 
         updateTitleSuggestions()
     }
@@ -749,6 +781,10 @@ class EditTransactionViewModel @Inject constructor(
 
                 loadedTransaction().toDomain(transactionMapper)?.let {
                     transactionRepo.save(it)
+                    extraCategoriesRepository.setExtraCategories(
+                        it.id.value,
+                        extraCategories.map { cat -> cat.id }
+                    )
                 }
 
                 refreshWidget(WalletBalanceWidgetReceiver::class.java)
@@ -831,6 +867,7 @@ class EditTransactionViewModel @Inject constructor(
         description = null
         dueDate = null
         category = null
+        extraCategories = persistentListOf()
         hasChanges = false
     }
 

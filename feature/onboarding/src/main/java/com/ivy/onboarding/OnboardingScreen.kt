@@ -70,7 +70,6 @@ private fun BoxWithConstraintsScope.UI(
         OnboardingState.SPLASH, OnboardingState.LOGIN -> {
             OnboardingSplashLogin(
                 onboardingState = onboardingState,
-                onSkip = { onEvent(OnboardingEvent.LoginOfflineAccount) }
             )
         }
 

@@ -62,8 +62,8 @@ class OnboardingRouter(
                 }
 
                 OnboardingState.CHOOSE_PATH -> {
-                    state.value = OnboardingState.LOGIN
-                    true
+                    // let the user exit the app
+                    false
                 }
 
                 OnboardingState.CURRENCY -> {
@@ -103,9 +103,9 @@ class OnboardingRouter(
     // ------------------------------------- Step 0 - Splash ----------------------------------------
     suspend fun splashNext() {
         if (state.value == OnboardingState.SPLASH) {
-            delay(1000)
+            delay(SPLASH_DELAY_MS)
 
-            state.value = OnboardingState.LOGIN
+            state.value = OnboardingState.CHOOSE_PATH
         }
     }
     // ------------------------------------- Step 0 -------------------------------------------------
@@ -243,4 +243,8 @@ class OnboardingRouter(
         nav.navigateTo(MainScreen)
     }
     // -------------------------------------- Routes ------------------------------------------------
+
+    private companion object {
+        const val SPLASH_DELAY_MS = 650L
+    }
 }

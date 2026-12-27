@@ -113,6 +113,3 @@ sign.jks
 *.keystore
 *.jks
 !debug.jks
-
-# Local reference archive folder
-ivy-wallet-main/

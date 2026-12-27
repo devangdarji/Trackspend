@@ -3,28 +3,33 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Subtle dark-grey card frame -->
+    <!-- Main matte dark-grey ledger/wallet body -->
     <path
-        android:fillColor="#1C1E24"
-        android:strokeColor="#3A3F4B"
-        android:strokeWidth="1.5"
-        android:pathData="M34,29 L74,29 A7,7 0 0,1 81,36 L81,72 A7,7 0 0,1 74,79 L34,79 A7,7 0 0,1 27,72 L27,36 A7,7 0 0,1 34,29 Z" />
-    <!-- Top ledger rule -->
+        android:fillColor="#181A20"
+        android:strokeColor="#343944"
+        android:strokeWidth="1.6"
+        android:pathData="M31,32 L72,32 A7,7 0 0,1 79,39 L79,69 A7,7 0 0,1 72,76 L31,76 A6,6 0 0,1 25,70 L25,38 A6,6 0 0,1 31,32 Z" />
+    <!-- Subtle inner pocket top fold -->
     <path
-        android:fillColor="#9EA5B3"
-        android:pathData="M35,38 L73,38 A1.5,1.5 0 0,1 74.5,39.5 L74.5,41.5 A1.5,1.5 0 0,1 73,43 L35,43 A1.5,1.5 0 0,1 33.5,41.5 L33.5,39.5 A1.5,1.5 0 0,1 35,38 Z" />
-    <!-- Left 'T' stem -->
+        android:fillColor="#22262F"
+        android:pathData="M31,32 L72,32 A7,7 0 0,1 79,39 L79,43 L25,43 L25,38 A6,6 0 0,1 31,32 Z" />
+    <!-- Minimalist ledger entry bars on left -->
     <path
-        android:fillColor="#C4C9D4"
-        android:pathData="M41.5,43 L46.5,43 L46.5,69 A2,2 0 0,1 44.5,71 L43.5,71 A2,2 0 0,1 41.5,69 Z" />
-    <!-- Expense tracking bars (dark grey to cool silver) -->
+        android:fillColor="#7B8291"
+        android:pathData="M34,50 L50,50 A1.4,1.4 0 0,1 51.4,51.4 L51.4,52.6 A1.4,1.4 0 0,1 50,54 L34,54 A1.4,1.4 0 0,1 32.6,52.6 L32.6,51.4 A1.4,1.4 0 0,1 34,50 Z" />
     <path
-        android:fillColor="#525866"
-        android:pathData="M53,59 L57,59 A1.5,1.5 0 0,1 58.5,60.5 L58.5,69 A1.5,1.5 0 0,1 57,70.5 L53,70.5 A1.5,1.5 0 0,1 51.5,69 L51.5,60.5 A1.5,1.5 0 0,1 53,59 Z" />
+        android:fillColor="#4E5462"
+        android:pathData="M34,58 L46,58 A1.4,1.4 0 0,1 47.4,59.4 L47.4,60.6 A1.4,1.4 0 0,1 46,62 L34,62 A1.4,1.4 0 0,1 32.6,60.6 L32.6,59.4 A1.4,1.4 0 0,1 34,58 Z" />
     <path
-        android:fillColor="#737A8A"
-        android:pathData="M61,53 L65,53 A1.5,1.5 0 0,1 66.5,54.5 L66.5,69 A1.5,1.5 0 0,1 65,70.5 L61,70.5 A1.5,1.5 0 0,1 59.5,69 L59.5,54.5 A1.5,1.5 0 0,1 61,53 Z" />
+        android:fillColor="#3B404C"
+        android:pathData="M34,66 L42,66 A1.4,1.4 0 0,1 43.4,67.4 L43.4,68.6 A1.4,1.4 0 0,1 42,70 L34,70 A1.4,1.4 0 0,1 32.6,68.6 L32.6,67.4 A1.4,1.4 0 0,1 34,66 Z" />
+    <!-- Wallet clasp strap + matte coin dot on right -->
     <path
-        android:fillColor="#AEB5C2"
-        android:pathData="M69,47 L73,47 A1.5,1.5 0 0,1 74.5,48.5 L74.5,69 A1.5,1.5 0 0,1 73,70.5 L69,70.5 A1.5,1.5 0 0,1 67.5,69 L67.5,48.5 A1.5,1.5 0 0,1 69,47 Z" />
+        android:fillColor="#2A2F3A"
+        android:strokeColor="#484F5E"
+        android:strokeWidth="1.2"
+        android:pathData="M60,49 L81,49 A3,3 0 0,1 84,52 L84,64 A3,3 0 0,1 81,67 L60,67 A9,9 0 0,1 51,58 L51,58 A9,9 0 0,1 60,49 Z" />
+    <path
+        android:fillColor="#A2A9B8"
+        android:pathData="M60.5,54.5 A3.5,3.5 0 1,1 60.49,54.5 Z" />
 </vector>

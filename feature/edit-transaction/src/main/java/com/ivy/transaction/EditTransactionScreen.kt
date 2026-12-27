@@ -116,6 +116,7 @@ fun BoxWithConstraintsScope.EditTransactionScreen(screen: EditTransactionScreen)
         description = uiState.description,
         dateTime = uiState.dateTime,
         category = uiState.category,
+        extraCategories = uiState.extraCategories,
         account = uiState.account,
         toAccount = uiState.toAccount,
         dueDate = uiState.dueDate,
@@ -146,6 +147,9 @@ fun BoxWithConstraintsScope.EditTransactionScreen(screen: EditTransactionScreen)
         },
         onCategoryChange = {
             viewModel.onEvent(EditTransactionViewEvent.OnCategoryChanged(it))
+        },
+        onCategoriesChange = {
+            viewModel.onEvent(EditTransactionViewEvent.OnCategoriesChanged(it))
         },
         onAccountChange = {
             viewModel.onEvent(EditTransactionViewEvent.OnAccountChanged(it))
@@ -236,6 +240,8 @@ private fun BoxWithConstraintsScope.UI(
     onCreateAccount: (CreateAccountData) -> Unit,
     onExchangeRateChange: (Double?) -> Unit = { },
     onTagOperation: (EditTransactionViewEvent.TagEvent) -> Unit = {},
+    extraCategories: ImmutableList<Category> = persistentListOf(),
+    onCategoriesChange: (List<Category>) -> Unit = {},
     loanData: EditTransactionDisplayLoan = EditTransactionDisplayLoan(),
     backgroundProcessing: Boolean = false,
     hasChanges: Boolean = false,
@@ -348,9 +354,16 @@ private fun BoxWithConstraintsScope.UI(
 
         Spacer(Modifier.height(32.dp))
 
-        Category(category = category, onChooseCategory = {
-            chooseCategoryModalVisible = true
-        })
+        val selectedCategoryList = remember(category, extraCategories) {
+            (listOfNotNull(category) + extraCategories).distinctBy { it.id }
+        }
+        Category(
+            category = category,
+            selectedCategories = selectedCategoryList,
+            onChooseCategory = {
+                chooseCategoryModalVisible = true
+            }
+        )
 
         Spacer(Modifier.height(16.dp))
 
@@ -549,16 +562,29 @@ private fun BoxWithConstraintsScope.UI(
     )
 
     // Modals
+    val modalSelectedCategories = remember(category, extraCategories) {
+        (listOfNotNull(category) + extraCategories).distinctBy { it.id }
+    }
     ChooseCategoryModal(
         visible = chooseCategoryModalVisible,
         initialCategory = category,
         categories = categories,
+        selectedCategories = modalSelectedCategories,
+        multiSelect = true,
         showCategoryModal = { categoryModalData = CategoryModalData(it) },
         onCategoryChanged = {
             onCategoryChange(it)
             if (shouldFocusTitle(titleTextFieldValue, transactionType)) {
                 titleFocus.requestFocus()
             } else if (shouldFocusAmount(amount = amount)) {
+                amountModalShown = true
+            }
+        },
+        onCategoriesChanged = { chosen ->
+            onCategoriesChange(chosen)
+            if (chosen.isNotEmpty() && shouldFocusTitle(titleTextFieldValue, transactionType)) {
+                titleFocus.requestFocus()
+            } else if (chosen.isNotEmpty() && shouldFocusAmount(amount = amount)) {
                 amountModalShown = true
             }
         },

@@ -15,6 +15,7 @@ import com.ivy.data.db.IvyRoomDatabase
 import com.ivy.data.file.FileSystem
 import com.ivy.data.repository.AccountRepository
 import com.ivy.data.repository.CurrencyRepository
+import com.ivy.data.repository.TransactionExtraCategoriesRepository
 import com.ivy.data.repository.fake.fakeRepositoryMemoFactory
 import com.ivy.data.repository.mapper.AccountMapper
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -77,7 +78,12 @@ class BackupDataUseCaseAndroidTest {
             tagsReader = db.tagDao,
             tagAssociationReader = db.tagAssociationDao,
             tagsWriter = db.writeTagDao,
-            tagAssociationWriter = db.writeTagAssociationDao
+            tagAssociationWriter = db.writeTagAssociationDao,
+            extraCategoriesRepository = TransactionExtraCategoriesRepository(
+                context = appContext,
+                dispatchers = TestDispatchersProvider,
+                json = KotlinxSerializationModule.provideJson(),
+            ),
         )
     }
 

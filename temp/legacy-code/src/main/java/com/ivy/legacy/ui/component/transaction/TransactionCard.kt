@@ -2,6 +2,7 @@ package com.ivy.legacy.ui.component.transaction
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -115,6 +116,7 @@ fun TransactionCard(
                 }
             }
             .background(UI.colors.medium, UI.shapes.r4)
+            .border(1.dp, UI.colors.mediumInverse.copy(alpha = 0.08f), UI.shapes.r4)
             .testTag("transaction_card")
     ) {
         // TODO: Optimize this
@@ -131,6 +133,7 @@ fun TransactionCard(
         TransactionHeaderRow(
             transaction = transaction,
             categories = baseData.categories,
+            extraCategoryIds = baseData.extraCategoriesByTransactionId[transaction.id].orEmpty(),
             accounts = baseData.accounts,
             shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions
         )
@@ -307,22 +310,36 @@ private fun ColumnScope.TransactionTags(tags: ImmutableList<LegacyTag>) {
 private fun TransactionHeaderRow(
     transaction: Transaction,
     categories: List<Category>,
+    extraCategoryIds: List<CategoryId>,
     accounts: List<Account>,
     shouldShowAccountSpecificColorInTransactions: Boolean,
 ) {
     val nav = navigation()
 
-    val category = category(
+    val primaryCategory = category(
         categoryId = transaction.categoryId,
         categories = categories
     )
+    val extraCategories = remember(extraCategoryIds, categories) {
+        extraCategoryIds.mapNotNull { id -> categories.find { it.id == id } }
+    }
+    val allCategories = remember(primaryCategory, extraCategories) {
+        (listOfNotNull(primaryCategory) + extraCategories).distinctBy { it.id }
+    }
 
     if (transaction.type == TransactionType.TRANSFER) {
         Column(
             modifier = Modifier.padding(horizontal = 20.dp),
         ) {
-            if (category != null) {
-                CategoryBadgeDisplay(category, nav)
+            if (allCategories.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    allCategories.forEach { cat ->
+                        CategoryBadgeDisplay(cat, nav)
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
             }
             TransferHeader(
@@ -333,12 +350,12 @@ private fun TransactionHeaderRow(
         }
     } else {
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (category != null) {
-                CategoryBadgeDisplay(category, nav)
+            allCategories.forEach { cat ->
+                CategoryBadgeDisplay(cat, nav)
             }
 
             val account = account(
@@ -453,7 +470,7 @@ private fun TransactionBadge(
             )
         )
 
-        SpacerHor(width = 20.dp)
+        SpacerHor(width = 4.dp)
     }
 }
 

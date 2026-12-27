@@ -31,6 +31,7 @@ import com.ivy.data.db.dao.write.WriteTagDao
 import com.ivy.data.db.dao.write.WriteTransactionDao
 import com.ivy.data.file.FileSystem
 import com.ivy.data.repository.AccountRepository
+import com.ivy.data.repository.TransactionExtraCategoriesRepository
 import com.ivy.data.repository.mapper.AccountMapper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.persistentListOf
@@ -74,7 +75,8 @@ class BackupDataUseCase @Inject constructor(
     private val tagsReader: TagDao,
     private val tagAssociationReader: TagAssociationDao,
     private val tagsWriter: WriteTagDao,
-    private val tagAssociationWriter: WriteTagAssociationDao
+    private val tagAssociationWriter: WriteTagAssociationDao,
+    private val extraCategoriesRepository: TransactionExtraCategoriesRepository,
 ) {
     suspend fun exportToFile(
         zipFileUri: Uri
@@ -135,6 +137,7 @@ class BackupDataUseCase @Inject constructor(
             val sharedPrefs = async { getSharedPrefsData() }
             val tags = async { tagsReader.findAll() }
             val tagAssociations = async { tagAssociationReader.findAll() }
+            val extraCategories = async { extraCategoriesRepository.exportAll() }
 
             val completeData = IvyWalletCompleteData(
                 accounts = accounts.await(),
@@ -147,7 +150,8 @@ class BackupDataUseCase @Inject constructor(
                 transactions = transactions.await(),
                 sharedPrefs = sharedPrefs.await(),
                 tags = tags.await(),
-                tagAssociations = tagAssociations.await()
+                tagAssociations = tagAssociations.await(),
+                extraCategories = extraCategories.await(),
             )
 
             json.encodeToString(completeData)
@@ -372,6 +376,7 @@ class BackupDataUseCase @Inject constructor(
             settings.await()
             tags.await()
             tagAssociations.await()
+            extraCategoriesRepository.mergeImported(completeData.extraCategories)
 
             onProgress(0.9)
         }

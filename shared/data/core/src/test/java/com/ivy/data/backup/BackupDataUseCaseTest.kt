@@ -15,6 +15,7 @@ import com.ivy.data.db.dao.fake.FakeTagDao
 import com.ivy.data.db.dao.fake.FakeTransactionDao
 import com.ivy.data.repository.AccountRepository
 import com.ivy.data.repository.CurrencyRepository
+import com.ivy.data.repository.TransactionExtraCategoriesRepository
 import com.ivy.data.repository.fake.fakeRepositoryMemoFactory
 import com.ivy.data.repository.mapper.AccountMapper
 import com.ivy.data.testResource
@@ -78,7 +79,12 @@ class BackupDataUseCaseTest {
             tagsReader = tagDao,
             tagsWriter = tagDao,
             tagAssociationReader = tagAssociationDao,
-            tagAssociationWriter = tagAssociationDao
+            tagAssociationWriter = tagAssociationDao,
+            extraCategoriesRepository = TransactionExtraCategoriesRepository(
+                context = mockk(relaxed = true),
+                dispatchers = TestDispatchersProvider,
+                json = KotlinxSerializationModule.provideJson(),
+            ),
         )
     }
 

@@ -25,6 +25,7 @@ import com.ivy.data.model.primitive.NotBlankTrimmedString
 import com.ivy.data.repository.AccountRepository
 import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.TagRepository
+import com.ivy.data.repository.TransactionExtraCategoriesRepository
 import com.ivy.data.repository.TransactionRepository
 import com.ivy.data.repository.mapper.TransactionMapper
 import com.ivy.design.l0_system.RedLight
@@ -61,7 +62,9 @@ import com.ivy.wallet.domain.pure.exchange.ExchangeData
 import com.ivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -96,7 +99,8 @@ class TransactionsViewModel @Inject constructor(
     private val tagRepository: TagRepository,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
-    private val features: Features
+    private val features: Features,
+    private val extraCategoriesRepository: TransactionExtraCategoriesRepository,
 ) : ComposeViewModel<TransactionsState, TransactionsEvent>() {
 
     private val period = mutableStateOf(ivyContext.selectedPeriod)
@@ -134,6 +138,8 @@ class TransactionsViewModel @Inject constructor(
     private val skipAllModalVisible = mutableStateOf(false)
     private val deleteModal1Visible = mutableStateOf(false)
     private val choosePeriodModal = mutableStateOf<ChoosePeriodModalData?>(null)
+    private val extraCategoriesByTransactionId =
+        mutableStateOf<ImmutableMap<UUID, ImmutableList<CategoryId>>>(persistentMapOf())
 
     @Composable
     override fun uiState(): TransactionsState {
@@ -164,7 +170,8 @@ class TransactionsViewModel @Inject constructor(
             skipAllModalVisible = getSkipAllModalVisible(),
             deleteModal1Visible = getDeleteModal1Visible(),
             choosePeriodModal = getChoosePeriodModal(),
-            showAccountColorsInTransactions = getShouldShowAccountSpecificColorInTransactions()
+            showAccountColorsInTransactions = getShouldShowAccountSpecificColorInTransactions(),
+            extraCategoriesByTransactionId = extraCategoriesByTransactionId.value,
         )
     }
 
@@ -844,6 +851,9 @@ class TransactionsViewModel @Inject constructor(
             val baseCurrencyValue = baseCurrencyAct(Unit)
             baseCurrency.value = baseCurrencyValue
             currency.value = baseCurrency.value
+            extraCategoriesByTransactionId.value = ioThread {
+                extraCategoriesRepository.findAllMap()
+            }
 
             categories.value = categoryRepository.findAll().toImmutableList()
             accounts.value = accountsAct(Unit)

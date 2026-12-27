@@ -13,6 +13,7 @@ import com.ivy.base.legacy.TransactionHistoryItem
 import com.ivy.base.time.TimeConverter
 import com.ivy.base.time.TimeProvider
 import com.ivy.data.repository.CategoryRepository
+import com.ivy.data.repository.TransactionExtraCategoriesRepository
 import com.ivy.data.repository.mapper.TransactionMapper
 import com.ivy.domain.features.Features
 import com.ivy.frp.fixUnit
@@ -89,7 +90,8 @@ class HomeViewModel @Inject constructor(
     private val transactionMapper: TransactionMapper,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
-    private val features: Features
+    private val features: Features,
+    private val extraCategoriesRepository: TransactionExtraCategoriesRepository,
 ) : ComposeViewModel<HomeState, HomeEvent>() {
     private var currentTheme by mutableStateOf(Theme.AUTO)
     private var name by mutableStateOf("")
@@ -299,14 +301,16 @@ class HomeViewModel @Inject constructor(
         } then { accounts ->
             val retrievedCategories = categoryRepository.findAll()
             val categories = updateCategoriesCacheAct(retrievedCategories)
-            accounts to categories
-        } thenInvokeAfter { (accounts, categories) ->
+            val extraCategories = extraCategoriesRepository.findAllMap()
+            Triple(accounts, categories, extraCategories)
+        } thenInvokeAfter { (accounts, categories, extraCategories) ->
             val (settings, timeRange) = input
 
             baseData = AppBaseData(
                 baseCurrency = settings.baseCurrency,
                 categories = categories.toImmutableList(),
-                accounts = accounts.toImmutableList()
+                accounts = accounts.toImmutableList(),
+                extraCategoriesByTransactionId = extraCategories
             )
 
             Triple(settings, timeRange, accounts)

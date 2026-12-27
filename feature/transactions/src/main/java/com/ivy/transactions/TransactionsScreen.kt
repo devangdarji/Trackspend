@@ -40,6 +40,7 @@ import com.ivy.base.legacy.TransactionHistoryItem
 import com.ivy.base.legacy.stringRes
 import com.ivy.base.model.TransactionType
 import com.ivy.data.model.Category
+import com.ivy.data.model.CategoryId
 import com.ivy.design.api.LocalTimeConverter
 import com.ivy.design.api.LocalTimeFormatter
 import com.ivy.design.api.LocalTimeProvider
@@ -91,7 +92,9 @@ import com.ivy.wallet.ui.theme.modal.edit.CategoryModalData
 import com.ivy.wallet.ui.theme.toComposeColor
 import com.ivy.wallet.ui.theme.wallet.PeriodSelector
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -138,6 +141,7 @@ fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
 
         history = uiState.history,
         shouldShowAccountSpecificColorInTransactions = uiState.showAccountColorsInTransactions,
+        extraCategoriesByTransactionId = uiState.extraCategoriesByTransactionId,
 
         upcoming = uiState.upcoming,
         upcomingExpanded = uiState.upcomingExpanded,
@@ -256,6 +260,8 @@ private fun BoxWithConstraintsScope.UI(
     overdueIncome: Double = 0.0,
     overdueExpenses: Double = 0.0,
     overdue: ImmutableList<Transaction> = persistentListOf(),
+    extraCategoriesByTransactionId: ImmutableMap<UUID, ImmutableList<CategoryId>> =
+        persistentMapOf(),
 
     onPayOrGet: (Transaction) -> Unit = {},
     onSkipTransaction: (Transaction) -> Unit = {},
@@ -386,7 +392,8 @@ private fun BoxWithConstraintsScope.UI(
                 baseData = AppBaseData(
                     baseCurrency,
                     accounts,
-                    categories
+                    categories,
+                    extraCategoriesByTransactionId
                 ),
                 upcoming = LegacyDueSection(
                     trns = upcoming,

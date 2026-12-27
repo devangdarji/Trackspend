@@ -34,7 +34,6 @@ import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.importdata.csvimport.flow.ImportSteps
 import com.ivy.legacy.domain.deprecated.logic.csv.model.ImportType
-import com.ivy.legacy.utils.drawColoredShadow
 import com.ivy.navigation.navigation
 import com.ivy.onboarding.components.OnboardingToolbar
 import com.ivy.ui.R
@@ -42,7 +41,6 @@ import com.ivy.wallet.ui.theme.GradientIvy
 import com.ivy.wallet.ui.theme.Gray
 import com.ivy.wallet.ui.theme.White
 import com.ivy.wallet.ui.theme.components.GradientCutBottom
-import com.ivy.wallet.ui.theme.components.IvyDividerLine
 import com.ivy.wallet.ui.theme.components.IvyIcon
 import com.ivy.wallet.ui.theme.components.OnboardingButton
 
@@ -75,8 +73,8 @@ fun BoxWithConstraintsScope.ImportInstructions(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                modifier = Modifier.padding(start = 32.dp),
-                text = stringResource(R.string.how_to_import),
+                modifier = Modifier.padding(horizontal = 32.dp),
+                text = "Restore Backup",
                 style = UI.typo.h2.style(
                     fontWeight = FontWeight.Black
                 )
@@ -85,38 +83,18 @@ fun BoxWithConstraintsScope.ImportInstructions(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                modifier = Modifier.padding(start = 32.dp),
-                text = stringResource(R.string.open),
+                modifier = Modifier.padding(horizontal = 32.dp),
+                text = "Restore accounts, categories, transactions, tags, and budgets from a backup file.",
                 style = UI.typo.b2.style(
                     color = Gray,
                     fontWeight = Bold
                 )
             )
 
-            Spacer(Modifier.height(24.dp))
-
-            App(
-                importType = importType
-            )
-
-            Spacer(Modifier.height(24.dp))
-
-            IvyDividerLine(
-                modifier = Modifier.padding(horizontal = 32.dp)
-            )
+            Spacer(Modifier.height(20.dp))
         }
 
         item {
-            Spacer(Modifier.height(24.dp))
-
-            Text(
-                modifier = Modifier.padding(start = 32.dp),
-                text = stringResource(R.string.steps),
-                style = UI.typo.b1.style(
-                    fontWeight = FontWeight.Black
-                )
-            )
-
             importType.ImportSteps(onUploadClick = onUploadClick)
         }
 
@@ -325,41 +303,6 @@ fun StepTitle(
     }
 }
 
-@Composable
-private fun App(
-    importType: ImportType
-) {
-    val rootScreen = com.ivy.legacy.rootScreen()
-
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 32.dp)
-            .clickable {
-                rootScreen.openGooglePlayAppPage(
-                    appId = importType.appId()
-                )
-            },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IvyIcon(
-            modifier = Modifier
-                .drawColoredShadow(importType.color())
-                .size(48.dp),
-            icon = importType.logo(),
-            tint = Color.Unspecified
-        )
-
-        Spacer(Modifier.width(16.dp))
-
-        Text(
-            text = importType.appName(),
-            style = UI.typo.b2.style(
-                fontWeight = Bold
-            )
-        )
-    }
-}
-
 @ExperimentalFoundationApi
 @Preview
 @Composable
@@ -367,7 +310,7 @@ private fun Preview() {
     com.ivy.legacy.IvyWalletPreview {
         ImportInstructions(
             hasSkip = true,
-            importType = ImportType.MONEY_MANAGER,
+            importType = ImportType.IVY,
             onSkip = {}
         ) {
         }

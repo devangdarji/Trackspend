@@ -241,6 +241,7 @@ private fun BoxWithConstraintsScope.UI(
                     baseCurrency = state.baseCurrency,
                     categories = state.categories,
                     accounts = state.accounts,
+                    extraCategoriesByTransactionId = state.extraCategoriesByTransactionId,
                 ),
 
                 upcoming = LegacyDueSection(

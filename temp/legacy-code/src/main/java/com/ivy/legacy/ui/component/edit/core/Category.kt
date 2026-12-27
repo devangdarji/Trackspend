@@ -13,6 +13,7 @@ import com.ivy.ui.R
 import com.ivy.wallet.ui.theme.Gradient
 import com.ivy.wallet.ui.theme.components.IvyBorderButton
 import com.ivy.wallet.ui.theme.components.IvyButton
+import com.ivy.wallet.ui.theme.components.WrapContentRow
 import com.ivy.wallet.ui.theme.components.getCustomIconIdS
 import com.ivy.wallet.ui.theme.findContrastTextColor
 import com.ivy.wallet.ui.theme.toComposeColor
@@ -21,15 +22,25 @@ import com.ivy.wallet.ui.theme.toComposeColor
 @Composable
 fun Category(
     category: Category?,
-    onChooseCategory: () -> Unit
+    selectedCategories: List<Category> = listOfNotNull(category),
+    modifier: Modifier = Modifier,
+    onChooseCategory: () -> Unit,
 ) {
-    if (category != null) {
-        CategoryButton(category = category) {
-            onChooseCategory()
+    val active = selectedCategories.ifEmpty { listOfNotNull(category) }
+    if (active.isNotEmpty()) {
+        WrapContentRow(
+            modifier = modifier.padding(horizontal = 24.dp),
+            horizontalMarginBetweenItems = 8.dp,
+            verticalMarginBetweenRows = 8.dp,
+            items = active
+        ) { cat ->
+            CategoryButton(category = cat) {
+                onChooseCategory()
+            }
         }
     } else {
         IvyBorderButton(
-            modifier = Modifier.padding(start = 24.dp),
+            modifier = modifier.padding(start = 24.dp),
             iconStart = R.drawable.ic_plus,
             iconTint = UI.colors.pureInverse,
             text = stringResource(R.string.add_category)
@@ -46,7 +57,6 @@ private fun CategoryButton(
 ) {
     val contrastColor = findContrastTextColor(category.color.value.toComposeColor())
     IvyButton(
-        modifier = Modifier.padding(start = 24.dp),
         text = category.name.value,
         iconStart = getCustomIconIdS(
             iconName = category.icon?.id,

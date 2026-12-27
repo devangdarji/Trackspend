@@ -28,6 +28,7 @@ import com.ivy.data.model.primitive.ColorInt
 import com.ivy.data.model.primitive.NotBlankTrimmedString
 import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.TagRepository
+import com.ivy.data.repository.TransactionExtraCategoriesRepository
 import com.ivy.data.repository.TransactionRepository
 import com.ivy.data.repository.mapper.TransactionMapper
 import com.ivy.data.temp.migration.getTransactionType
@@ -59,7 +60,9 @@ import com.ivy.wallet.domain.pure.util.orZero
 import com.ivy.wallet.ui.theme.Gray
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -90,7 +93,8 @@ class ReportViewModel @Inject constructor(
     private val exportCsvUseCase: ExportCsvUseCase,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
-    private val features: Features
+    private val features: Features,
+    private val extraCategoriesRepository: TransactionExtraCategoriesRepository,
 ) : ComposeViewModel<ReportScreenState, ReportScreenEvent>() {
     private val unSpecifiedCategory =
         Category(
@@ -126,6 +130,8 @@ class ReportViewModel @Inject constructor(
     private var showTransfersAsIncExpCheckbox by mutableStateOf(false)
     private var treatTransfersAsIncExp by mutableStateOf(false)
     private var allTags by mutableStateOf<ImmutableList<Tag>>(persistentListOf())
+    private var extraCategoriesByTransactionId by
+        mutableStateOf<ImmutableMap<UUID, ImmutableList<CategoryId>>>(persistentMapOf())
 
     private var tagSearchJob: Job? = null
     private val tagSearchDebounceTimeInMills: Long = 500
@@ -165,7 +171,8 @@ class ReportViewModel @Inject constructor(
             upcomingIncome = upcomingIncome,
             upcomingTransactions = upcomingTransactions,
             allTags = allTags,
-            showAccountColorsInTransactions = getShouldShowAccountSpecificColorInTransactions()
+            showAccountColorsInTransactions = getShouldShowAccountSpecificColorInTransactions(),
+            extraCategoriesByTransactionId = extraCategoriesByTransactionId,
         )
     }
 
@@ -218,6 +225,7 @@ class ReportViewModel @Inject constructor(
             categories =
                 (listOf(unSpecifiedCategory) + categoryRepository.findAll()).toImmutableList()
             allTags = tagRepository.findAll().toImmutableList()
+            extraCategoriesByTransactionId = extraCategoriesRepository.findAllMap()
         }
     }
 
@@ -380,6 +388,8 @@ class ReportViewModel @Inject constructor(
         val filterAccountIds = filter.accounts.map { it.id }
         val filterCategoryIds =
             filter.categories.map { if (it.id.value == unSpecifiedCategory.id.value) null else it.id }
+        val extraCatsByTrn = extraCategoriesRepository.findAllMap()
+        extraCategoriesByTransactionId = extraCatsByTrn
         val filterRange =
             filter.period?.toRange(ivyContext.startDayOfMonth, timeConverter, timeProvider)
 
@@ -446,8 +456,10 @@ class ReportViewModel @Inject constructor(
             }
             .filter { trn ->
                 // Filter by Categories
-
-                filterCategoryIds.contains(trn.category) || with(transactionMapper) {
+                val extraMatch = extraCatsByTrn[trn.id.value].orEmpty().any {
+                    filterCategoryIds.contains(it)
+                }
+                filterCategoryIds.contains(trn.category) || extraMatch || with(transactionMapper) {
                     (trn.getTransactionType() == TransactionType.TRANSFER)
                 }
             }

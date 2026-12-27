@@ -50,13 +50,14 @@ import com.ivy.wallet.ui.theme.components.IvyCircleButton
 import com.ivy.wallet.ui.theme.components.WrapContentRow
 import com.ivy.wallet.ui.theme.findContrastTextColor
 import com.ivy.wallet.ui.theme.modal.IvyModal
+import com.ivy.wallet.ui.theme.modal.ModalSave
 import com.ivy.wallet.ui.theme.modal.ModalSkip
 import com.ivy.wallet.ui.theme.modal.ModalTitle
 import com.ivy.wallet.ui.theme.toComposeColor
 import java.util.UUID
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
-@Suppress("ParameterNaming")
+@Suppress("ParameterNaming", "LongParameterList")
 @ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.ChooseCategoryModal(
@@ -67,10 +68,16 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
 
     showCategoryModal: (Category?) -> Unit,
     onCategoryChanged: (Category?) -> Unit,
+    selectedCategories: List<Category> = listOfNotNull(initialCategory),
+    multiSelect: Boolean = false,
+    onCategoriesChanged: ((List<Category>) -> Unit)? = null,
     dismiss: () -> Unit
 ) {
     var selectedCategory by remember(initialCategory) {
         mutableStateOf(initialCategory)
+    }
+    var pickedCategories by remember(visible, selectedCategories, initialCategory) {
+        mutableStateOf(selectedCategories)
     }
 
     IvyModal(
@@ -78,12 +85,20 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
         visible = visible,
         dismiss = dismiss,
         PrimaryAction = {
-            ModalSkip {
-                save(
-                    category = selectedCategory,
-                    onCategoryChanged = onCategoryChanged,
-                    dismiss = dismiss
-                )
+            if (multiSelect) {
+                ModalSave {
+                    onCategoriesChanged?.invoke(pickedCategories)
+                    onCategoryChanged(pickedCategories.firstOrNull())
+                    dismiss()
+                }
+            } else {
+                ModalSkip {
+                    save(
+                        category = selectedCategory,
+                        onCategoryChanged = onCategoryChanged,
+                        dismiss = dismiss
+                    )
+                }
             }
         }
     ) {
@@ -95,27 +110,59 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
         Spacer(Modifier.height(32.dp))
 
         ModalTitle(
-            text = stringResource(R.string.choose_category)
+            text = if (multiSelect) {
+                "Choose Categories (${pickedCategories.size})"
+            } else {
+                stringResource(R.string.choose_category)
+            }
         )
 
         Spacer(Modifier.height(24.dp))
 
         CategoryPicker(
             categories = categories,
-            selectedCategory = selectedCategory,
+            selectedCategories = if (multiSelect) pickedCategories else listOfNotNull(selectedCategory),
+            multiSelect = multiSelect,
             showCategoryModal = showCategoryModal,
             onEditCategory = {
                 showCategoryModal(it)
+            },
+            onSelected = { clicked ->
+                if (multiSelect) {
+                    if (clicked == null) {
+                        pickedCategories = emptyList()
+                    } else {
+                        val exists = pickedCategories.any { it.id == clicked.id }
+                        pickedCategories = if (exists) {
+                            pickedCategories.filterNot { it.id == clicked.id }
+                        } else {
+                            pickedCategories + clicked
+                        }
+                    }
+                } else {
+                    selectedCategory = clicked
+                    save(
+                        shouldDismissModal = clicked != null,
+                        category = clicked,
+                        onCategoryChanged = onCategoryChanged,
+                        dismiss = dismiss
+                    )
+                }
+            },
+            onDeselectCategory = { cat ->
+                if (multiSelect) {
+                    pickedCategories = pickedCategories.filterNot { it.id == cat.id }
+                } else {
+                    selectedCategory = null
+                    save(
+                        shouldDismissModal = false,
+                        category = null,
+                        onCategoryChanged = onCategoryChanged,
+                        dismiss = dismiss
+                    )
+                }
             }
-        ) {
-            selectedCategory = it
-            save(
-                shouldDismissModal = it != null,
-                category = it,
-                onCategoryChanged = onCategoryChanged,
-                dismiss = dismiss
-            )
-        }
+        )
 
         Spacer(Modifier.height(56.dp))
     }
@@ -135,14 +182,16 @@ private fun save(
 }
 
 @ExperimentalFoundationApi
-@Suppress("ParameterNaming")
+@Suppress("ParameterNaming", "LongParameterList")
 @Composable
 private fun CategoryPicker(
     categories: List<Category>,
-    selectedCategory: Category?,
+    selectedCategories: List<Category>,
+    multiSelect: Boolean,
     showCategoryModal: (Category?) -> Unit,
     onEditCategory: (Category) -> Unit,
     onSelected: (Category?) -> Unit,
+    onDeselectCategory: (Category) -> Unit,
 ) {
     val data = mutableListOf<Any>()
     data.addAll(categories)
@@ -157,9 +206,10 @@ private fun CategoryPicker(
     ) {
         when (it) {
             is Category -> {
+                val isSelected = selectedCategories.any { sel -> sel.id == it.id }
                 CategoryButton(
                     category = it,
-                    selected = it == selectedCategory,
+                    selected = isSelected,
                     onClick = {
                         onSelected(it)
                     },
@@ -167,7 +217,11 @@ private fun CategoryPicker(
                         onEditCategory(it)
                     },
                     onDeselect = {
-                        onSelected(null)
+                        if (multiSelect) {
+                            onDeselectCategory(it)
+                        } else {
+                            onSelected(null)
+                        }
                     }
                 )
             }

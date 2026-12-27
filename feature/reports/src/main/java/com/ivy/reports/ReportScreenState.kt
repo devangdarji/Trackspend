@@ -2,11 +2,14 @@ package com.ivy.reports
 
 import com.ivy.base.legacy.TransactionHistoryItem
 import com.ivy.data.model.Category
+import com.ivy.data.model.CategoryId
 import com.ivy.data.model.Tag
 import com.ivy.legacy.datamodel.Account
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
-import java.util.*
+import kotlinx.collections.immutable.persistentMapOf
+import java.util.UUID
 
 @Suppress("DataClassDefaultValues")
 data class ReportScreenState(
@@ -33,5 +36,7 @@ data class ReportScreenState(
     val showTransfersAsIncExpCheckbox: Boolean = false,
     val treatTransfersAsIncExp: Boolean = false,
     val allTags: ImmutableList<Tag> = persistentListOf(),
-    val showAccountColorsInTransactions: Boolean = false
+    val showAccountColorsInTransactions: Boolean = false,
+    val extraCategoriesByTransactionId: ImmutableMap<UUID, ImmutableList<CategoryId>> =
+        persistentMapOf(),
 )

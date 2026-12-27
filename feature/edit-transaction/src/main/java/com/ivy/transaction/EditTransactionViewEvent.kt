@@ -16,6 +16,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 
 @Immutable
+@Suppress("DataClassDefaultValues")
 data class EditTransactionViewState(
     val transactionType: TransactionType,
     val initialTitle: String?,
@@ -35,7 +36,8 @@ data class EditTransactionViewState(
     val backgroundProcessingStarted: Boolean,
     val customExchangeRateState: CustomExchangeRateState,
     val tags: ImmutableList<Tag>,
-    val transactionAssociatedTags: ImmutableList<TagId>
+    val transactionAssociatedTags: ImmutableList<TagId>,
+    val extraCategories: ImmutableList<Category> = kotlinx.collections.immutable.persistentListOf(),
 )
 
 sealed interface EditTransactionViewEvent {
@@ -43,6 +45,7 @@ sealed interface EditTransactionViewEvent {
     data class OnTitleChanged(val newTitle: String?) : EditTransactionViewEvent
     data class OnDescriptionChanged(val newDescription: String?) : EditTransactionViewEvent
     data class OnCategoryChanged(val newCategory: Category?) : EditTransactionViewEvent
+    data class OnCategoriesChanged(val newCategories: List<Category>) : EditTransactionViewEvent
     data class OnAccountChanged(val newAccount: Account) : EditTransactionViewEvent
     data class OnToAccountChanged(val newAccount: Account) : EditTransactionViewEvent
     data class OnDueDateChanged(val newDueDate: LocalDateTime?) : EditTransactionViewEvent

@@ -60,7 +60,7 @@ fun OnboardingType(
 
         Text(
             modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResource(R.string.import_csv_file),
+            text = "Restore Backup",
             style = UI.typo.h2.style(
                 fontWeight = FontWeight.Black
             )
@@ -70,7 +70,7 @@ fun OnboardingType(
 
         Text(
             modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResource(R.string.from_ivy_or_another_app),
+            text = "Already have a Trackspend or backup .zip / .tsbak file?",
             style = UI.typo.nB2.style(
                 fontWeight = FontWeight.Bold,
                 color = Gray
@@ -96,7 +96,7 @@ fun OnboardingType(
 
         Text(
             modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResource(R.string.importing_another_time_warning),
+            text = "You can also restore or create local backups anytime from Settings.",
             style = UI.typo.b2.style(
                 fontWeight = FontWeight.Bold
             )
@@ -107,7 +107,7 @@ fun OnboardingType(
         IvyOutlinedButtonFillMaxWidth(
             modifier = Modifier
                 .padding(16.dp),
-            text = stringResource(R.string.import_backup_file),
+            text = "Restore Backup (.zip / .tsbak)",
             iconStart = R.drawable.ic_export_csv,
             iconTint = Green,
             textColor = Green

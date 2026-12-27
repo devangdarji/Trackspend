@@ -19,12 +19,14 @@ import com.ivy.data.model.TagId
 import com.ivy.data.model.Transaction
 import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.TagRepository
+import com.ivy.data.repository.TransactionExtraCategoriesRepository
 import com.ivy.data.repository.TransactionRepository
 import com.ivy.legacy.utils.ioThread
 import com.ivy.ui.ComposeViewModel
 import com.ivy.wallet.domain.action.settings.BaseCurrencyAct
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
@@ -33,6 +35,7 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
 
 @Suppress("MagicNumber")
@@ -103,6 +106,7 @@ class InsightsViewModel @Inject constructor(
     private val baseCurrencyAct: BaseCurrencyAct,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
+    private val extraCategoriesRepository: TransactionExtraCategoriesRepository,
 ) : ComposeViewModel<InsightsUiState, InsightsEvent>() {
 
     companion object {
@@ -141,6 +145,7 @@ class InsightsViewModel @Inject constructor(
             val currency = baseCurrencyAct(Unit)
             val allTransactions = transactionRepository.findAll()
             val categoriesById = categoryRepository.findAll().associateBy { it.id }
+            val extraCategoriesByTrn = extraCategoriesRepository.findAllMap()
             val tagsById = tagRepository.findAll().associateBy { it.id }
 
             val today = timeProvider.localDateNow()
@@ -172,7 +177,12 @@ class InsightsViewModel @Inject constructor(
                 expenseChangeVsPrevPercent = calcExpenseChange(range, totalExpense, prevMonthExpense),
                 prevMonthExpense = prevMonthExpense,
                 monthlyTrend = buildMonthlyTrend(allTransactions, currentYm),
-                topCategories = buildTopCategories(expenses, categoriesById, totalExpense),
+                topCategories = buildTopCategories(
+                    expenses = expenses,
+                    categoriesById = categoriesById,
+                    extraCategoriesByTrn = extraCategoriesByTrn,
+                    totalExpense = totalExpense,
+                ),
                 topTags = buildTopTags(expenses, tagsById),
                 topExpenseTitle = biggestExpense?.title?.value ?: "Expense",
                 topExpenseAmount = biggestExpense?.value?.amount?.value,
@@ -246,24 +256,39 @@ class InsightsViewModel @Inject constructor(
     private fun buildTopCategories(
         expenses: List<Expense>,
         categoriesById: Map<CategoryId, Category>,
+        extraCategoriesByTrn: ImmutableMap<UUID, ImmutableList<CategoryId>>,
         totalExpense: Double,
-    ): ImmutableList<CategoryBreakdownItem> = expenses.groupBy { it.category }
-        .map { (catId, list) ->
-            val sum = list.sumOf { it.value.amount.value }
-            val cat = catId?.let { categoriesById[it] }
-            val share = if (totalExpense > 0.0) (sum / totalExpense) * PERCENT_SCALE else 0.0
-            CategoryBreakdownItem(
-                categoryId = catId,
-                name = cat?.name?.value ?: "Uncategorized",
-                colorInt = cat?.color?.value ?: DEFAULT_COLOR_INT,
-                amount = sum,
-                sharePercent = share,
-                transactionCount = list.size,
-            )
+    ): ImmutableList<CategoryBreakdownItem> {
+        val grouped = mutableMapOf<CategoryId?, MutableList<Expense>>()
+        expenses.forEach { exp ->
+            val catIds = (listOfNotNull(exp.category) + extraCategoriesByTrn[exp.id.value].orEmpty())
+                .distinct()
+            if (catIds.isEmpty()) {
+                grouped.getOrPut(null) { mutableListOf() }.add(exp)
+            } else {
+                catIds.forEach { cid ->
+                    grouped.getOrPut(cid) { mutableListOf() }.add(exp)
+                }
+            }
         }
-        .sortedByDescending { it.amount }
-        .take(MAX_BREAKDOWN_ITEMS)
-        .toImmutableList()
+        return grouped
+            .map { (catId, list) ->
+                val sum = list.sumOf { it.value.amount.value }
+                val cat = catId?.let { categoriesById[it] }
+                val share = if (totalExpense > 0.0) (sum / totalExpense) * PERCENT_SCALE else 0.0
+                CategoryBreakdownItem(
+                    categoryId = catId,
+                    name = cat?.name?.value ?: "Uncategorized",
+                    colorInt = cat?.color?.value ?: DEFAULT_COLOR_INT,
+                    amount = sum,
+                    sharePercent = share,
+                    transactionCount = list.size,
+                )
+            }
+            .sortedByDescending { it.amount }
+            .take(MAX_BREAKDOWN_ITEMS)
+            .toImmutableList()
+    }
 
     private fun buildTopTags(
         expenses: List<Expense>,

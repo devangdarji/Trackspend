@@ -9,9 +9,11 @@ import com.ivy.base.legacy.TransactionHistoryItem
 import com.ivy.data.model.primitive.NotBlankTrimmedString
 import com.ivy.ui.ComposeViewModel
 import com.ivy.data.model.Category
+import com.ivy.data.model.CategoryId
 import com.ivy.data.model.primitive.AssociationId
 import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.TagRepository
+import com.ivy.data.repository.TransactionExtraCategoriesRepository
 import com.ivy.domain.features.Features
 import com.ivy.legacy.datamodel.Account
 import com.ivy.legacy.utils.getDefaultFIATCurrency
@@ -22,9 +24,12 @@ import com.ivy.wallet.domain.action.transaction.AllTrnsAct
 import com.ivy.wallet.domain.action.transaction.TrnsWithDateDivsAct
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 @Stable
@@ -36,7 +41,8 @@ class SearchViewModel @Inject constructor(
     private val tagRepository: TagRepository,
     private val baseCurrencyAct: BaseCurrencyAct,
     private val allTrnsAct: AllTrnsAct,
-    private val features: Features
+    private val features: Features,
+    private val extraCategoriesRepository: TransactionExtraCategoriesRepository,
 ) : ComposeViewModel<SearchState, SearchEvent>() {
 
     private val transactions =
@@ -44,6 +50,8 @@ class SearchViewModel @Inject constructor(
     private val baseCurrency = mutableStateOf<String>(getDefaultFIATCurrency().currencyCode)
     private val accounts = mutableStateOf<ImmutableList<Account>>(persistentListOf())
     private val categories = mutableStateOf<ImmutableList<Category>>(persistentListOf())
+    private val extraCategories =
+        mutableStateOf<ImmutableMap<UUID, ImmutableList<CategoryId>>>(persistentMapOf())
     private val searchQuery = mutableStateOf("")
 
     @Composable
@@ -63,7 +71,8 @@ class SearchViewModel @Inject constructor(
             baseCurrency = baseCurrency.value,
             accounts = accounts.value,
             categories = categories.value,
-            shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions()
+            shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions(),
+            extraCategories = extraCategories.value,
         )
     }
 
@@ -79,7 +88,10 @@ class SearchViewModel @Inject constructor(
         val tagQuery = normalizedQuery.removePrefix("#")
 
         viewModelScope.launch {
+            val loadedExtraCats = ioThread { extraCategoriesRepository.findAllMap() }
             val queryResult = ioThread {
+                val allCategories = categoryRepository.findAll()
+                val categoryNameById = allCategories.associate { it.id to it.name.value.lowercase() }
                 val tagNameById = tagRepository.findAll()
                     .associate { it.id to it.name.value.lowercase() }
                 val tagIdsByTrn = tagRepository.findByAllTagsForAssociations()
@@ -93,7 +105,13 @@ class SearchViewModel @Inject constructor(
                                 .any { assoc ->
                                     tagNameById[assoc.id]?.contains(tagQuery) == true
                                 }
-                        matchesText || matchesTag
+                        val trnCategoryIds = listOfNotNull(transaction.category) +
+                            loadedExtraCats[transaction.id.value].orEmpty()
+                        val matchesCategory = normalizedQuery.isNotEmpty() &&
+                            trnCategoryIds.any { catId ->
+                                categoryNameById[catId]?.contains(normalizedQuery) == true
+                            }
+                        matchesText || matchesTag || matchesCategory
                     }
                 trnsWithDateDivsAct(
                     TrnsWithDateDivsAct.Input(
@@ -107,6 +125,7 @@ class SearchViewModel @Inject constructor(
             baseCurrency.value = baseCurrencyAct(Unit)
             accounts.value = accountsAct(Unit)
             categories.value = categoryRepository.findAll().toImmutableList()
+            extraCategories.value = loadedExtraCats
         }
     }
 

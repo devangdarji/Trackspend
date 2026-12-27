@@ -95,7 +95,8 @@ private fun SearchUi(
                 baseData = AppBaseData(
                     baseCurrency = uiState.baseCurrency,
                     accounts = uiState.accounts,
-                    categories = uiState.categories
+                    categories = uiState.categories,
+                    extraCategoriesByTransactionId = uiState.extraCategories,
                 ),
                 upcoming = null,
                 setUpcomingExpanded = { },
