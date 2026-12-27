@@ -1,10 +1,13 @@
 package com.ivy.wallet
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.DocumentsContract
@@ -91,6 +94,18 @@ class RootActivity : AppCompatActivity(), RootScreen {
     private lateinit var openFolderLauncher: ActivityResultLauncher<Uri?>
     private lateinit var onFolderOpened: (folderUri: Uri) -> Unit
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(
+                this,
+                "Enable notifications in settings for Spend Note reminders.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     private val viewModel: RootViewModel by viewModels()
 
     @OptIn(ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
@@ -163,6 +178,7 @@ class RootActivity : AppCompatActivity(), RootScreen {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setupDatePicker()
         setupTimePicker()
+        requestNotificationPermissionIfNeeded()
         AddTransactionWidget.updateBroadcast(this)
         AddTransactionWidgetCompact.updateBroadcast(this)
         WalletBalanceWidgetReceiver.updateBroadcast(this)
@@ -341,6 +357,17 @@ class RootActivity : AppCompatActivity(), RootScreen {
         ivyContext.openFolder = { onFolderOpenedCallback ->
             onFolderOpened = onFolderOpenedCallback
             openFolderLauncher.launch(null)
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val status = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS
+        )
+        if (status != PackageManager.PERMISSION_GRANTED) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
