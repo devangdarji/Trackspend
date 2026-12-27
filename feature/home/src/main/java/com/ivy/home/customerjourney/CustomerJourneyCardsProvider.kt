@@ -7,7 +7,6 @@ import com.ivy.base.time.TimeProvider
 import com.ivy.data.db.dao.read.PlannedPaymentRuleDao
 import com.ivy.data.repository.TransactionRepository
 import com.ivy.design.l0_system.Gradient
-import com.ivy.design.l0_system.Green
 import com.ivy.design.l0_system.GreenLight
 import com.ivy.design.l0_system.Ivy
 import com.ivy.design.l0_system.Orange
@@ -15,7 +14,6 @@ import com.ivy.design.l0_system.Red
 import com.ivy.legacy.IvyWalletCtx
 import com.ivy.legacy.data.model.MainTab
 import com.ivy.navigation.EditPlannedScreen
-import com.ivy.navigation.Navigation
 import com.ivy.navigation.PieChartStatisticScreen
 import com.ivy.ui.R
 import com.ivy.widget.transaction.AddTransactionWidgetCompact

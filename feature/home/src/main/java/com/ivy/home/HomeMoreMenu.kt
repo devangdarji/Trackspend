@@ -50,7 +50,6 @@ import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.design.utils.thenIf
 import com.ivy.legacy.ivyWalletCtx
-import com.ivy.legacy.rootScreen
 import com.ivy.legacy.utils.clickableNoIndication
 import com.ivy.legacy.utils.colorLerp
 import com.ivy.legacy.utils.lerp
@@ -546,10 +545,13 @@ private fun QuickAccess(
                 nav.navigateTo(SpendNotesScreen)
             }
 
-            Spacer(Modifier.weight(4f))
+            Spacer(Modifier.weight(REMAINING_ROW_WEIGHT))
         }
     }
 }
+
+@Suppress("MagicNumber")
+private const val REMAINING_ROW_WEIGHT = 4f
 
 @Composable
 private fun MoreMenuButton(

@@ -1,4 +1,4 @@
-package com.ivy.wallet.domain.deprecated.logic.spendnotes
+package com.ivy.legacy.spendnotes
 
 import kotlinx.serialization.Serializable
 import java.time.LocalDate

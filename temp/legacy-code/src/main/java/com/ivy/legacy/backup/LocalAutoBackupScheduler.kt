@@ -1,4 +1,4 @@
-package com.ivy.wallet.domain.deprecated.logic.backup
+package com.ivy.legacy.backup
 
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy

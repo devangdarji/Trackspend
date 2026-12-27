@@ -1,6 +1,5 @@
 package com.ivy.reports.insights
 
-import android.annotation.SuppressLint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -48,17 +47,18 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.abs
 import kotlin.math.max
 
-@SuppressLint("ComposeModifierMissing")
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 @Suppress("LongMethod", "MagicNumber")
-fun BoxWithConstraintsScope.InsightsScreen() {
+fun BoxWithConstraintsScope.InsightsScreen(
+    modifier: Modifier = Modifier,
+) {
     val viewModel: InsightsViewModel = viewModel()
     val state = viewModel.uiState()
     val nav = navigation()
 
     LazyColumn(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(UI.colors.pure)
             .statusBarsPadding()
@@ -123,7 +123,7 @@ fun BoxWithConstraintsScope.InsightsScreen() {
                     onClick = {
                         nav.navigateTo(
                             TransactionsScreen(
-                                categoryId = cat.categoryId,
+                                categoryId = cat.categoryId?.value,
                                 unspecifiedCategory = cat.categoryId == null
                             )
                         )

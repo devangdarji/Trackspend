@@ -242,11 +242,11 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private suspend fun onAddCategoriesDone() {
-        router.categoriesNext(baseCurrency = _currency.value)
+        router.categoriesNext()
     }
 
     private suspend fun onAddCategoriesSkip() {
-        router.categoriesSkip(baseCurrency = _currency.value)
+        router.categoriesSkip()
     }
     // ---------------------------- Categories ------------------------------------------------------
 }

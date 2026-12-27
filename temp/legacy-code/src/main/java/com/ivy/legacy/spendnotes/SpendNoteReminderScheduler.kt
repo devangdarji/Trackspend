@@ -1,4 +1,4 @@
-package com.ivy.wallet.domain.deprecated.logic.spendnotes
+package com.ivy.legacy.spendnotes
 
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy

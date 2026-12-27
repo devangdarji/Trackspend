@@ -1,4 +1,4 @@
-package com.ivy.wallet.domain.deprecated.logic.backup
+package com.ivy.legacy.backup
 
 import android.content.Context
 import android.net.Uri
@@ -96,20 +96,28 @@ class LocalAutoBackupWorker @AssistedInject constructor(
             DocumentsContract.Document.COLUMN_LAST_MODIFIED,
         )
         val backups = mutableListOf<Pair<String, Long>>()
-        applicationContext.contentResolver.query(childrenUri, projection, null, null, null)
-            ?.use { cursor ->
-                val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                val modCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
-                while (cursor.moveToNext()) {
-                    val name = if (nameCol >= 0) cursor.getString(nameCol) else null
-                    if (name != null && name.startsWith(BACKUP_PREFIX) && name.endsWith(BACKUP_SUFFIX)) {
-                        val docId = cursor.getString(idCol)
-                        val modified = if (modCol >= 0) cursor.getLong(modCol) else 0L
-                        backups.add(docId to modified)
-                    }
-                }
+        val cursor = applicationContext.contentResolver.query(
+            childrenUri,
+            projection,
+            null,
+            null,
+            null
+        ) ?: return emptyList()
+        cursor.use {
+            val idCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val modCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+            while (it.moveToNext()) {
+                val name = if (nameCol >= 0) it.getString(nameCol) else null
+                val isAutoBackup = name != null &&
+                    name.startsWith(BACKUP_PREFIX) &&
+                    name.endsWith(BACKUP_SUFFIX)
+                if (!isAutoBackup) continue
+                val docId = it.getString(idCol)
+                val modified = if (modCol >= 0) it.getLong(modCol) else 0L
+                backups.add(docId to modified)
             }
+        }
         return backups
     }
 }

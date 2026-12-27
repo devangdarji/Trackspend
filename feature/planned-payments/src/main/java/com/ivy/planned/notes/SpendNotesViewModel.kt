@@ -12,10 +12,10 @@ import androidx.lifecycle.viewModelScope
 import com.ivy.base.time.TimeProvider
 import com.ivy.ui.ComposeViewModel
 import com.ivy.wallet.domain.action.settings.BaseCurrencyAct
-import com.ivy.wallet.domain.deprecated.logic.spendnotes.SpendNote
-import com.ivy.wallet.domain.deprecated.logic.spendnotes.SpendNoteRecurrence
-import com.ivy.wallet.domain.deprecated.logic.spendnotes.SpendNoteReminderScheduler
-import com.ivy.wallet.domain.deprecated.logic.spendnotes.SpendNotesRepository
+import com.ivy.legacy.spendnotes.SpendNote
+import com.ivy.legacy.spendnotes.SpendNoteRecurrence
+import com.ivy.legacy.spendnotes.SpendNoteReminderScheduler
+import com.ivy.legacy.spendnotes.SpendNotesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -34,6 +34,7 @@ data class SpendNotesUiState(
 )
 
 sealed interface SpendNotesEvent {
+    @Suppress("DataClassTypedIDs")
     data class SaveNote(
         val existingId: String?,
         val title: String,
@@ -44,7 +45,10 @@ sealed interface SpendNotesEvent {
         val notifyOneDayBefore: Boolean,
     ) : SpendNotesEvent
 
+    @Suppress("DataClassTypedIDs")
     data class MarkDoneOrNext(val id: String) : SpendNotesEvent
+
+    @Suppress("DataClassTypedIDs")
     data class DeleteNote(val id: String) : SpendNotesEvent
 }
 

@@ -166,7 +166,7 @@ class OnboardingRouter(
         )
 
         if (isLogin()) {
-            completeOnboarding(baseCurrency = baseCurrency)
+            completeOnboarding()
         }
     }
     // ------------------------------------- Step 3 -------------------------------------------------
@@ -186,12 +186,12 @@ class OnboardingRouter(
     // ------------------------------------- Step 4 -------------------------------------------------
 
     // ------------------------------------- Step 5 - Categories ------------------------------------
-    suspend fun categoriesNext(baseCurrency: IvyCurrency?) {
-        completeOnboarding(baseCurrency = baseCurrency)
+    suspend fun categoriesNext() {
+        completeOnboarding()
     }
 
-    suspend fun categoriesSkip(baseCurrency: IvyCurrency?) {
-        completeOnboarding(baseCurrency = baseCurrency)
+    suspend fun categoriesSkip() {
+        completeOnboarding()
 
         ioThread {
             preloadDataLogic.preloadCategories()
@@ -220,9 +220,7 @@ class OnboardingRouter(
         state.value = OnboardingState.CATEGORIES
     }
 
-    private suspend fun completeOnboarding(
-        baseCurrency: IvyCurrency?
-    ) {
+    private suspend fun completeOnboarding() {
         sharedPrefs.putBoolean(SharedPrefs.ONBOARDING_COMPLETED, true)
 
         navigateOutOfOnboarding()

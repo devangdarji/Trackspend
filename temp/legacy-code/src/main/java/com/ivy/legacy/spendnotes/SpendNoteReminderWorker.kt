@@ -1,4 +1,4 @@
-package com.ivy.wallet.domain.deprecated.logic.spendnotes
+package com.ivy.legacy.spendnotes
 
 import android.app.PendingIntent
 import android.content.Context

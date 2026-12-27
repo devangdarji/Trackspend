@@ -7,7 +7,6 @@ import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.legacy.datamodel.Account
 import com.ivy.legacy.datamodel.PlannedPaymentRule
 import com.ivy.legacy.datamodel.temp.toLegacyDomain
-import java.util.UUID
 import javax.inject.Inject
 
 @Suppress("UnusedPrivateProperty", "UnusedParameter")

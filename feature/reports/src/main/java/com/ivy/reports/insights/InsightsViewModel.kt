@@ -10,8 +10,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.ivy.base.time.TimeConverter
 import com.ivy.base.time.TimeProvider
+import com.ivy.data.model.Category
+import com.ivy.data.model.CategoryId
 import com.ivy.data.model.Expense
 import com.ivy.data.model.Income
+import com.ivy.data.model.Tag
+import com.ivy.data.model.TagId
+import com.ivy.data.model.Transaction
 import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.TagRepository
 import com.ivy.data.repository.TransactionRepository
@@ -26,10 +31,11 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
-import java.util.UUID
 import javax.inject.Inject
 
+@Suppress("MagicNumber")
 enum class InsightsRange(val label: String, val months: Int) {
     THIS_MONTH("This Month", 1),
     LAST_3_MONTHS("3 Months", 3),
@@ -46,7 +52,7 @@ data class MonthlyBarPoint(
 
 @Immutable
 data class CategoryBreakdownItem(
-    val categoryId: UUID?,
+    val categoryId: CategoryId?,
     val name: String,
     val colorInt: Int,
     val amount: Double,
@@ -98,6 +104,16 @@ class InsightsViewModel @Inject constructor(
     private val timeConverter: TimeConverter,
 ) : ComposeViewModel<InsightsUiState, InsightsEvent>() {
 
+    companion object {
+        private const val PERCENT_SCALE = 100.0
+        private const val MAX_BREAKDOWN_ITEMS = 8
+        private const val TREND_MONTH_OFFSETS = 5
+        private const val MONTH_OFFSET_3M = 2L
+        private const val MONTH_OFFSET_6M = 5L
+        private const val EPOCH_YEAR = 1970
+        private const val DEFAULT_COLOR_INT = 0xFF6E7585.toInt()
+    }
+
     private var state by mutableStateOf(InsightsUiState())
 
     @Composable
@@ -118,7 +134,6 @@ class InsightsViewModel @Inject constructor(
         }
     }
 
-    @Suppress("MagicNumber", "LongMethod")
     private suspend fun load(range: InsightsRange) {
         state = state.copy(loading = true, selectedRange = range)
         val computed = ioThread {
@@ -129,13 +144,7 @@ class InsightsViewModel @Inject constructor(
 
             val today = timeProvider.localDateNow()
             val currentYm = YearMonth.from(today)
-
-            val (startDate, endDate) = when (range) {
-                InsightsRange.THIS_MONTH -> currentYm.atDay(1) to today
-                InsightsRange.LAST_3_MONTHS -> currentYm.minusMonths(2).atDay(1) to today
-                InsightsRange.LAST_6_MONTHS -> currentYm.minusMonths(5).atDay(1) to today
-                InsightsRange.ALL_TIME -> LocalDate.of(1970, 1, 1) to today
-            }
+            val (startDate, endDate) = dateRangeFor(range, today, currentYm)
 
             val inRange = allTransactions.filter { trn ->
                 val d = with(timeConverter) { trn.time.toLocalDate() }
@@ -144,91 +153,11 @@ class InsightsViewModel @Inject constructor(
 
             val expenses = inRange.filterIsInstance<Expense>()
             val incomes = inRange.filterIsInstance<Income>()
-
-            val totalIncome = incomes.sumOf { it.value.value }
-            val totalExpense = expenses.sumOf { it.value.value }
-            val netCashflow = totalIncome - totalExpense
-            val savingsRate = if (totalIncome > 0.0) {
-                ((totalIncome - totalExpense) / totalIncome) * 100.0
-            } else {
-                0.0
-            }
-
-            val earliestExpenseDate = expenses.minOfOrNull {
-                with(timeConverter) { it.time.toLocalDate() }
-            } ?: today
-            val activeStart = if (range == InsightsRange.ALL_TIME) earliestExpenseDate else startDate
-            val daysSpan = (java.time.temporal.ChronoUnit.DAYS.between(activeStart, endDate) + 1)
-                .coerceAtLeast(1L)
-            val avgDailySpend = totalExpense / daysSpan.toDouble()
-
-            // Previous period comparison (for THIS_MONTH vs previous month)
-            val prevMonthYm = currentYm.minusMonths(1)
-            val prevMonthExpense = allTransactions.filterIsInstance<Expense>()
-                .filter { YearMonth.from(with(timeConverter) { it.time.toLocalDate() }) == prevMonthYm }
-                .sumOf { it.value.value }
-            val expenseChangePercent = if (range == InsightsRange.THIS_MONTH && prevMonthExpense > 0.0) {
-                ((totalExpense - prevMonthExpense) / prevMonthExpense) * 100.0
-            } else {
-                null
-            }
-
-            // 6-month trend bars
-            val trend = (5 downTo 0).map { offset ->
-                val ym = currentYm.minusMonths(offset.toLong())
-                val monthTrns = allTransactions.filter {
-                    YearMonth.from(with(timeConverter) { it.time.toLocalDate() }) == ym
-                }
-                MonthlyBarPoint(
-                    label = ym.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
-                    income = monthTrns.filterIsInstance<Income>().sumOf { it.value.value },
-                    expense = monthTrns.filterIsInstance<Expense>().sumOf { it.value.value },
-                )
-            }.toImmutableList()
-
-            // Category breakdown
-            val topCategories = expenses.groupBy { it.category }
-                .map { (catId, list) ->
-                    val sum = list.sumOf { it.value.value }
-                    val cat = catId?.let { categoriesById[it] }
-                    CategoryBreakdownItem(
-                        categoryId = catId?.value,
-                        name = cat?.name?.value ?: "Uncategorized",
-                        colorInt = cat?.color?.value ?: 0xFF6E7585.toInt(),
-                        amount = sum,
-                        sharePercent = if (totalExpense > 0.0) (sum / totalExpense) * 100.0 else 0.0,
-                        transactionCount = list.size,
-                    )
-                }
-                .sortedByDescending { it.amount }
-                .take(8)
-                .toImmutableList()
-
-            // Tag breakdown (supports multiple tags per transaction!)
-            val tagTotals = mutableMapOf<String, Pair<Double, Int>>()
-            expenses.forEach { exp ->
-                exp.tags.distinct().forEach { tagId ->
-                    val tagName = tagsById[tagId]?.name?.value ?: return@forEach
-                    val prev = tagTotals[tagName] ?: (0.0 to 0)
-                    tagTotals[tagName] = (prev.first + exp.value.value) to (prev.second + 1)
-                }
-            }
-            val topTags = tagTotals.entries
-                .map { (name, pair) ->
-                    TagBreakdownItem(
-                        tagName = name,
-                        amount = pair.first,
-                        transactionCount = pair.second,
-                    )
-                }
-                .sortedByDescending { it.amount }
-                .take(8)
-                .toImmutableList()
-
-            val biggestExpense = expenses.maxByOrNull { it.value.value }
-            val byDay = expenses.groupBy { with(timeConverter) { it.time.toLocalDate() } }
-                .mapValues { (_, list) -> list.sumOf { it.value.value } }
-            val topDay = byDay.maxByOrNull { it.value }
+            val totalIncome = incomes.sumOf { it.value.amount.value }
+            val totalExpense = expenses.sumOf { it.value.amount.value }
+            val prevMonthExpense = monthExpense(allTransactions, currentYm.minusMonths(1))
+            val biggestExpense = expenses.maxByOrNull { it.value.amount.value }
+            val topDay = findTopSpendDay(expenses)
 
             InsightsUiState(
                 loading = false,
@@ -236,20 +165,134 @@ class InsightsViewModel @Inject constructor(
                 selectedRange = range,
                 totalIncome = totalIncome,
                 totalExpense = totalExpense,
-                netCashflow = netCashflow,
-                savingsRatePercent = savingsRate,
-                avgDailySpend = avgDailySpend,
-                expenseChangeVsPrevPercent = expenseChangePercent,
+                netCashflow = totalIncome - totalExpense,
+                savingsRatePercent = calcSavingsRate(totalIncome, totalExpense),
+                avgDailySpend = calcAvgDailySpend(range, expenses, startDate, endDate, totalExpense),
+                expenseChangeVsPrevPercent = calcExpenseChange(range, totalExpense, prevMonthExpense),
                 prevMonthExpense = prevMonthExpense,
-                monthlyTrend = trend,
-                topCategories = topCategories,
-                topTags = topTags,
+                monthlyTrend = buildMonthlyTrend(allTransactions, currentYm),
+                topCategories = buildTopCategories(expenses, categoriesById, totalExpense),
+                topTags = buildTopTags(expenses, tagsById),
                 topExpenseTitle = biggestExpense?.title?.value ?: "Expense",
-                topExpenseAmount = biggestExpense?.value?.value,
-                highestSpendDayLabel = topDay?.key?.toString(),
-                highestSpendDayAmount = topDay?.value,
+                topExpenseAmount = biggestExpense?.value?.amount?.value,
+                highestSpendDayLabel = topDay?.first?.toString(),
+                highestSpendDayAmount = topDay?.second,
             )
         }
         state = computed
     }
+
+    private fun dateRangeFor(
+        range: InsightsRange,
+        today: LocalDate,
+        currentYm: YearMonth,
+    ): Pair<LocalDate, LocalDate> = when (range) {
+        InsightsRange.THIS_MONTH -> currentYm.atDay(1) to today
+        InsightsRange.LAST_3_MONTHS -> currentYm.minusMonths(MONTH_OFFSET_3M).atDay(1) to today
+        InsightsRange.LAST_6_MONTHS -> currentYm.minusMonths(MONTH_OFFSET_6M).atDay(1) to today
+        InsightsRange.ALL_TIME -> LocalDate.of(EPOCH_YEAR, 1, 1) to today
+    }
+
+    private fun calcSavingsRate(totalIncome: Double, totalExpense: Double): Double =
+        if (totalIncome > 0.0) ((totalIncome - totalExpense) / totalIncome) * PERCENT_SCALE else 0.0
+
+    private fun calcAvgDailySpend(
+        range: InsightsRange,
+        expenses: List<Expense>,
+        startDate: LocalDate,
+        endDate: LocalDate,
+        totalExpense: Double,
+    ): Double {
+        val activeStart = if (range == InsightsRange.ALL_TIME) {
+            expenses.minOfOrNull { with(timeConverter) { it.time.toLocalDate() } } ?: endDate
+        } else {
+            startDate
+        }
+        val daysSpan = (ChronoUnit.DAYS.between(activeStart, endDate) + 1).coerceAtLeast(1L)
+        return totalExpense / daysSpan.toDouble()
+    }
+
+    private fun monthExpense(allTransactions: List<Transaction>, month: YearMonth): Double =
+        allTransactions.filterIsInstance<Expense>()
+            .filter { YearMonth.from(with(timeConverter) { it.time.toLocalDate() }) == month }
+            .sumOf { it.value.amount.value }
+
+    private fun calcExpenseChange(
+        range: InsightsRange,
+        totalExpense: Double,
+        prevMonthExpense: Double,
+    ): Double? = if (range == InsightsRange.THIS_MONTH && prevMonthExpense > 0.0) {
+        ((totalExpense - prevMonthExpense) / prevMonthExpense) * PERCENT_SCALE
+    } else {
+        null
+    }
+
+    private fun buildMonthlyTrend(
+        allTransactions: List<Transaction>,
+        currentYm: YearMonth,
+    ): ImmutableList<MonthlyBarPoint> = (TREND_MONTH_OFFSETS downTo 0).map { offset ->
+        val ym = currentYm.minusMonths(offset.toLong())
+        val monthTrns = allTransactions.filter {
+            YearMonth.from(with(timeConverter) { it.time.toLocalDate() }) == ym
+        }
+        MonthlyBarPoint(
+            label = ym.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+            income = monthTrns.filterIsInstance<Income>().sumOf { it.value.amount.value },
+            expense = monthTrns.filterIsInstance<Expense>().sumOf { it.value.amount.value },
+        )
+    }.toImmutableList()
+
+    private fun buildTopCategories(
+        expenses: List<Expense>,
+        categoriesById: Map<CategoryId, Category>,
+        totalExpense: Double,
+    ): ImmutableList<CategoryBreakdownItem> = expenses.groupBy { it.category }
+        .map { (catId, list) ->
+            val sum = list.sumOf { it.value.amount.value }
+            val cat = catId?.let { categoriesById[it] }
+            val share = if (totalExpense > 0.0) (sum / totalExpense) * PERCENT_SCALE else 0.0
+            CategoryBreakdownItem(
+                categoryId = catId,
+                name = cat?.name?.value ?: "Uncategorized",
+                colorInt = cat?.color?.value ?: DEFAULT_COLOR_INT,
+                amount = sum,
+                sharePercent = share,
+                transactionCount = list.size,
+            )
+        }
+        .sortedByDescending { it.amount }
+        .take(MAX_BREAKDOWN_ITEMS)
+        .toImmutableList()
+
+    private fun buildTopTags(
+        expenses: List<Expense>,
+        tagsById: Map<TagId, Tag>,
+    ): ImmutableList<TagBreakdownItem> {
+        val tagTotals = mutableMapOf<String, Pair<Double, Int>>()
+        expenses.forEach { exp ->
+            val expAmount = exp.value.amount.value
+            exp.tags.distinct().forEach { tagId ->
+                val tagName = tagsById[tagId]?.name?.value ?: return@forEach
+                val prev = tagTotals[tagName] ?: (0.0 to 0)
+                tagTotals[tagName] = (prev.first + expAmount) to (prev.second + 1)
+            }
+        }
+        return tagTotals.entries
+            .map { (name, pair) ->
+                TagBreakdownItem(
+                    tagName = name,
+                    amount = pair.first,
+                    transactionCount = pair.second,
+                )
+            }
+            .sortedByDescending { it.amount }
+            .take(MAX_BREAKDOWN_ITEMS)
+            .toImmutableList()
+    }
+
+    private fun findTopSpendDay(expenses: List<Expense>): Pair<LocalDate, Double>? =
+        expenses.groupBy { with(timeConverter) { it.time.toLocalDate() } }
+            .mapValues { (_, list) -> list.sumOf { it.value.amount.value } }
+            .maxByOrNull { it.value }
+            ?.toPair()
 }

@@ -1,6 +1,5 @@
 package com.ivy.planned.notes
 
-import android.annotation.SuppressLint
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,8 +44,9 @@ import com.ivy.legacy.ivyWalletCtx
 import com.ivy.legacy.utils.format
 import com.ivy.navigation.navigation
 import com.ivy.ui.R
-import com.ivy.wallet.domain.deprecated.logic.spendnotes.SpendNote
-import com.ivy.wallet.domain.deprecated.logic.spendnotes.SpendNoteRecurrence
+import com.ivy.legacy.spendnotes.SpendNote
+import com.ivy.legacy.spendnotes.SpendNoteRecurrence
+import com.ivy.legacy.spendnotes.dueDate
 import com.ivy.wallet.ui.theme.Gray
 import com.ivy.wallet.ui.theme.Green
 import com.ivy.wallet.ui.theme.Orange
@@ -57,11 +57,15 @@ import com.ivy.wallet.ui.theme.components.IvyToolbar
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-@SuppressLint("ComposeModifierMissing")
+@Suppress("MagicNumber")
+private val UnselectedRecurrenceColor = Color(0xFF2B2E36)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 @Suppress("LongMethod")
-fun BoxWithConstraintsScope.SpendNotesScreen() {
+fun BoxWithConstraintsScope.SpendNotesScreen(
+    modifier: Modifier = Modifier,
+) {
     val viewModel: SpendNotesViewModel = viewModel()
     val state = viewModel.uiState()
     val nav = navigation()
@@ -70,7 +74,7 @@ fun BoxWithConstraintsScope.SpendNotesScreen() {
     var editingNote by remember { mutableStateOf<SpendNote?>(null) }
 
     LazyColumn(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(UI.colors.pure)
             .statusBarsPadding()
@@ -130,7 +134,7 @@ fun BoxWithConstraintsScope.SpendNotesScreen() {
                         editingNote = note
                         editorVisible = true
                     },
-                    onMarkDone = {
+                    onMarkDoneClick = {
                         viewModel.onEvent(SpendNotesEvent.MarkDoneOrNext(note.id))
                     },
                     onDelete = {
@@ -164,7 +168,7 @@ fun BoxWithConstraintsScope.SpendNotesScreen() {
                         editingNote = note
                         editorVisible = true
                     },
-                    onMarkDone = null,
+                    onMarkDoneClick = null,
                     onDelete = {
                         viewModel.onEvent(SpendNotesEvent.DeleteNote(note.id))
                     }
@@ -208,7 +212,7 @@ private fun SpendNoteCard(
     currency: String,
     today: LocalDate,
     onEdit: () -> Unit,
-    onMarkDone: (() -> Unit)?,
+    onMarkDoneClick: (() -> Unit)?,
     onDelete: () -> Unit,
 ) {
     val due = note.dueDate()
@@ -301,8 +305,8 @@ private fun SpendNoteCard(
             TextButton(onClick = onDelete) {
                 Text("Delete", color = Red)
             }
-            if (onMarkDone != null) {
-                TextButton(onClick = onMarkDone) {
+            if (onMarkDoneClick != null) {
+                TextButton(onClick = onMarkDoneClick) {
                     Text(
                         text = if (note.recurrence == SpendNoteRecurrence.NONE) {
                             "Mark Paid"
@@ -398,7 +402,7 @@ private fun SpendNoteEditorDialog(
                             modifier = Modifier
                                 .clip(UI.shapes.rFull)
                                 .background(
-                                    if (selected) Green else Color(0xFF2B2E36),
+                                    if (selected) Green else UnselectedRecurrenceColor,
                                     UI.shapes.rFull
                                 )
                                 .clickable { recurrence = option }

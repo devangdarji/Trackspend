@@ -275,10 +275,14 @@ class ImportViewModel @Inject constructor(
         val sizeBytes = context.contentResolver.openAssetFileDescriptor(fileUri, "r")?.use {
             it.length
         } ?: -1L
-        val maxBytes = 50L * 1024L * 1024L
-        if (sizeBytes > maxBytes) {
+        if (sizeBytes > MAX_IMPORT_FILE_BYTES) {
             return@ioThread false
         }
         true
+    }
+
+    private companion object {
+        @Suppress("MagicNumber")
+        const val MAX_IMPORT_FILE_BYTES = 50L * 1024L * 1024L
     }
 }

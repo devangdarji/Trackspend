@@ -21,7 +21,7 @@ import com.ivy.navigation.Navigation
 import com.ivy.navigation.OnboardingScreen
 import com.ivy.ui.R
 import com.ivy.wallet.domain.deprecated.logic.notification.TransactionReminderLogic
-import com.ivy.wallet.domain.deprecated.logic.spendnotes.SpendNoteReminderScheduler
+import com.ivy.legacy.spendnotes.SpendNoteReminderScheduler
 import com.ivy.wallet.migrations.MigrationsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers

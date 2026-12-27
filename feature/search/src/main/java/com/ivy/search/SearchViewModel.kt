@@ -91,7 +91,7 @@ class SearchViewModel @Inject constructor(
                         val matchesTag = tagQuery.isNotEmpty() &&
                             tagIdsByTrn[AssociationId(transaction.id.value)].orEmpty()
                                 .any { assoc ->
-                                    tagNameById[assoc.tagId]?.contains(tagQuery) == true
+                                    tagNameById[assoc.id]?.contains(tagQuery) == true
                                 }
                         matchesText || matchesTag
                     }

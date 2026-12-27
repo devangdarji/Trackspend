@@ -48,7 +48,6 @@ import com.ivy.reports.ReportScreen
 import com.ivy.reports.insights.InsightsScreen
 import com.ivy.search.SearchScreen
 import com.ivy.settings.SettingsScreen
-import com.ivy.transaction.EditTransactionScreen
 import com.ivy.transactions.TransactionsScreen
 
 @ExperimentalFoundationApi

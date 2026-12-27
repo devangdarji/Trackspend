@@ -51,12 +51,10 @@ import com.ivy.legacy.utils.drawColoredShadow
 import com.ivy.navigation.AttributionsScreen
 import com.ivy.navigation.FeaturesScreen
 import com.ivy.navigation.ImportScreen
-import com.ivy.navigation.Navigation
 import com.ivy.navigation.navigation
 import com.ivy.navigation.screenScopedViewModel
 import com.ivy.ui.R
 import com.ivy.wallet.domain.data.IvyCurrency
-import com.ivy.wallet.ui.theme.Blue
 import com.ivy.wallet.ui.theme.Gradient
 import com.ivy.wallet.ui.theme.GradientGreen
 import com.ivy.wallet.ui.theme.Gray
@@ -112,7 +110,7 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onChooseAutoBackupFolder = {
             viewModel.onEvent(SettingsEvent.ChooseAutoBackupFolder)
         },
-        onSetLocalAutoBackupEnabled = {
+        onToggleLocalAutoBackup = {
             viewModel.onEvent(SettingsEvent.SetLocalAutoBackupEnabled(it))
         },
         onRunLocalAutoBackupNow = {
@@ -175,7 +173,7 @@ private fun BoxWithConstraintsScope.UI(
     localAutoBackupFolderLabel: String? = null,
     localAutoBackupLastTimeLabel: String? = null,
     onChooseAutoBackupFolder: () -> Unit = {},
-    onSetLocalAutoBackupEnabled: (Boolean) -> Unit = {},
+    onToggleLocalAutoBackup: (Boolean) -> Unit = {},
     onRunLocalAutoBackupNow: () -> Unit = {},
     onExportToCSV: () -> Unit = {},
     onSetLockApp: (Boolean) -> Unit = {},
@@ -277,37 +275,14 @@ private fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(12.dp))
 
-            SettingsDefaultButton(
-                icon = R.drawable.ic_custom_category_m,
-                text = "Local auto-backup folder",
-                description = localAutoBackupFolderLabel ?: "Not configured (tap to choose folder)",
-                iconPadding = 6.dp
-            ) {
-                onChooseAutoBackupFolder()
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            AppSwitch(
-                lockApp = localAutoBackupEnabled,
-                onSetLockApp = onSetLocalAutoBackupEnabled,
-                text = "Daily local auto-backup",
-                description = localAutoBackupLastTimeLabel?.let { "Last backup: $it" }
-                    ?: "Saves local ZIP backups to your chosen folder",
-                icon = R.drawable.ic_vue_security_shield
+            LocalAutoBackupSection(
+                autoBackupActive = localAutoBackupEnabled,
+                folderLabel = localAutoBackupFolderLabel,
+                lastTimeLabel = localAutoBackupLastTimeLabel,
+                onChooseFolder = onChooseAutoBackupFolder,
+                onToggleAutoBackup = onToggleLocalAutoBackup,
+                onRunNow = onRunLocalAutoBackupNow,
             )
-
-            if (localAutoBackupFolderLabel != null) {
-                Spacer(Modifier.height(12.dp))
-
-                SettingsDefaultButton(
-                    icon = R.drawable.ic_export_csv,
-                    text = "Run local backup now",
-                    iconPadding = 6.dp
-                ) {
-                    onRunLocalAutoBackupNow()
-                }
-            }
 
             Spacer(Modifier.height(12.dp))
 
@@ -642,6 +617,48 @@ private fun BoxWithConstraintsScope.UI(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun LocalAutoBackupSection(
+    autoBackupActive: Boolean,
+    folderLabel: String?,
+    lastTimeLabel: String?,
+    onChooseFolder: () -> Unit,
+    onToggleAutoBackup: (Boolean) -> Unit,
+    onRunNow: () -> Unit,
+) {
+    SettingsDefaultButton(
+        icon = R.drawable.ic_custom_category_m,
+        text = "Local auto-backup folder",
+        description = folderLabel ?: "Not configured (tap to choose folder)",
+        iconPadding = 6.dp
+    ) {
+        onChooseFolder()
+    }
+
+    Spacer(Modifier.height(12.dp))
+
+    AppSwitch(
+        lockApp = autoBackupActive,
+        onSetLockApp = onToggleAutoBackup,
+        text = "Daily local auto-backup",
+        description = lastTimeLabel?.let { "Last backup: $it" }
+            ?: "Saves local ZIP backups to your chosen folder",
+        icon = R.drawable.ic_vue_security_shield
+    )
+
+    if (folderLabel != null) {
+        Spacer(Modifier.height(12.dp))
+
+        SettingsDefaultButton(
+            icon = R.drawable.ic_export_csv,
+            text = "Run local backup now",
+            iconPadding = 6.dp
+        ) {
+            onRunNow()
+        }
     }
 }
 

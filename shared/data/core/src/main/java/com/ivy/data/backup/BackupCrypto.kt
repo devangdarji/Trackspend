@@ -29,13 +29,9 @@ object BackupCrypto {
     private const val KEY_BITS = 256
     private const val PBKDF2_ITERATIONS = 120_000
 
-    fun isEncryptedBackup(bytes: ByteArray): Boolean {
-        if (bytes.size < MAGIC_HEADER.size) return false
-        for (i in MAGIC_HEADER.indices) {
-            if (bytes[i] != MAGIC_HEADER[i]) return false
-        }
-        return true
-    }
+    fun isEncryptedBackup(bytes: ByteArray): Boolean =
+        bytes.size >= MAGIC_HEADER.size &&
+            MAGIC_HEADER.indices.all { bytes[it] == MAGIC_HEADER[it] }
 
     fun encrypt(plainBytes: ByteArray, password: String): ByteArray {
         require(password.isNotEmpty()) { "Backup password must not be empty" }
