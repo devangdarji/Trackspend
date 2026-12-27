@@ -1,69 +1,83 @@
 # Trackspend
 
-**Trackspend** is a 100% offline, privacy-first personal expense tracker for Android built in Kotlin and Jetpack Compose.
-
-It is an independent fork of [Ivy Wallet](https://github.com/Ivy-Apps/ivy-wallet) (GPL-3.0) with **all internet permissions, crash reporting, analytics, cloud polling, and live currency-exchange network calls completely removed**.
-
-## Privacy & Security Highlights
-
-- **Zero Network Permissions:** `INTERNET` and `ACCESS_NETWORK_STATE` are completely removed from `AndroidManifest.xml`, along with unused `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` and `usesCleartextTraffic`. Android verifies at the OS level that Trackspend cannot make network requests.
-- **No Telemetry or Tracking:** Firebase Crashlytics, Firestore, Google Play Services, Ktor, and Coil remote image loading have been removed.
-- **Password-Encrypted Backups (`.tsbak`):** Export and restore backups encrypted locally using **PBKDF2WithHmacSHA256** (120,000 iterations) + **AES-256-GCM**.
-- **Scheduled Local Auto-Backup:** Pick a local folder via Android's Storage Access Framework (`OPEN_DOCUMENT_TREE`) to automatically save daily `.zip` backups on-device (retaining the latest 7 backups).
-- **Zip Slip Protection & App Lock Hardening:** Backup ZIP extraction validates canonical paths (`ZipUtils`), `android:allowBackup="false"` blocks OS/cloud ADB backups, and `FLAG_SECURE` protects sensitive screens when App Lock is enabled.
-
-## Features
-
-- **100% Offline Single-Currency Tracking:** Fast, clean income, expense, transfer, account, budget, loan, and planned-payment tracking without external currency-sync overhead.
-- **Multi-Tag Support & Tag Search:** Assign multiple `#tags` to any transaction with inline tag chips, tap-to-toggle selection, and search/filtering by tag name.
-- **Spending Insights Dashboard:** Period comparisons (This Month vs. Last Month, 3 Months, 6 Months, All Time), 6-month Income vs. Spend bar chart, savings rate, average daily spend, top categories, and top tags.
-- **Ivy Wallet Backup Migration:** Import existing `.zip` or `.json` backups exported from Ivy Wallet directly from **Onboarding → Import** or **Settings → Import Data**. Since Trackspend uses a separate `applicationId` (`com.trackspend.app`), you can install it side-by-side with Ivy Wallet while migrating.
+**Trackspend** is a 100% offline, privacy-first personal expense and money manager for Android. Built with Kotlin and Jetpack Compose, it gives you full control over your daily spending, budgets, recurring bills, and financial insights without requiring an account, cloud sync, or internet access.
 
 ---
 
-## GitHub Actions CI & Releases
+## What Is Trackspend?
 
-### 1. Automatic CI Build (`build.yml`)
-Every push or pull request to `main` automatically runs:
-- `./gradlew detekt`
-- `./gradlew testDebugUnitTest`
-- `./gradlew assembleDebug`
-and uploads `Trackspend-Debug-APK` as a workflow artifact.
+Most finance apps upload your transaction history to remote servers, include analytics trackers, or require internet permissions even for basic expense logging. **Trackspend** is designed to work completely offline on your phone—your financial ledger never leaves your device unless you explicitly export a local backup.
 
-### 2. Manual Tag-Based Release (`release.yml`)
-When you want to publish a new installable version to **GitHub Releases**:
-1. Go to **Actions → Release APK (Manual Tag) → Run workflow**.
-2. Enter your version tag (for example `v1.0.0`, then `v1.0.1`, etc.).
-3. The workflow creates and pushes the Git tag, assigns a strictly increasing `versionCode`, signs `app-release.apk` with your private keystore, and publishes `Trackspend-<tag>.apk` under **Releases**.
+---
 
-### Keystore Setup (Optional for Personal Use, Recommended Later)
-Android only lets you install a new APK over an existing one if **both APKs are signed with the same keystore** and have a **higher `versionCode`**.
+## Key Features
 
-- **Out of the box:** If you haven't configured secrets yet, `release.yml` falls back to the included `debug.jks` so releases install and update seamlessly right away (only install APKs from your own GitHub Releases page).
-- **Private release key (optional):** Whenever you want a private key, generate one with `keytool` and add these 4 **Repository Secrets** in GitHub (**Settings → Secrets and variables → Actions**):
+- **100% Offline & Private**
+  - Zero `INTERNET`, `ACCESS_NETWORK_STATE`, or `LOCATION` permissions in the Android manifest.
+  - No crash reporting, analytics, ads, or remote telemetry SDKs.
+  - App Lock support with OS Biometrics / Device PIN and `FLAG_SECURE` screen protection.
+- **Expense, Income & Account Management**
+  - Track cash, bank accounts, wallets, and transfers across accounts.
+  - Organize transactions with custom categories, icons, colors, and notes.
+  - Home screen widgets and Quick Settings tile for fast transaction entry.
+- **Multi-Tag Organization & Tag Search**
+  - Assign multiple `#tags` to any transaction with inline tag chips and tap-to-toggle selection.
+  - Search transactions by title, description, or `#tag` name.
+- **Future Spend Notes & 1-Day Advance Reminders**
+  - Log upcoming bills or planned expenses with optional amounts and notes.
+  - Receive a local notification **1 day before** the due date so you never miss a payment.
+  - Supports **One-time**, **Weekly**, **Monthly**, and **Yearly** recurring schedules.
+- **Spending Insights Dashboard & Reports**
+  - Compare spending across `This Month`, `3 Months`, `6 Months`, and `All Time`.
+  - View month-over-month expense changes, savings rate, average daily spend, a 6-month Income vs. Spend bar chart, top categories, and top `#tags` spend.
+  - Filter detailed reports and export data to CSV anytime.
+- **Budgets, Loans & Planned Payments**
+  - Set total or multi-category monthly budgets with progress tracking.
+  - Track money lent or borrowed with partial repayments.
+- **Encrypted & Automated Local Backups**
+  - Export and restore **AES-256-GCM + PBKDF2-HMAC-SHA256** password-encrypted backups (`.tsbak`).
+  - Import standard `.zip` / `.json` backups and CSV exports.
+  - Schedule daily automatic local `.zip` backups to any folder on your device via Android's Storage Access Framework (retains the latest 7 backups).
+
+---
+
+## Common Use Cases
+
+- **Daily Personal Expense Tracking:** Quickly log daily UPI, cash, and card expenses in INR (`₹`) or your preferred currency without internet dependency.
+- **Bill & Subscription Reminders:** Add rent, EMI, mobile recharge, or insurance notes in **Future Spend Notes** to get notified a day in advance.
+- **Tag-Based Project or Trip Tracking:** Tag transactions with `#trip`, `#office`, or `#reimburse` alongside categories like Food or Travel to analyze spending per tag in Insights.
+- **Privacy-Strict Finance Management:** Keep sensitive balances and transaction notes completely isolated from cloud services and third-party SDKs.
+
+---
+
+## How It's Made (Tech Stack & Architecture)
+
+Trackspend is built as a modular multi-module Android project using modern Android architecture:
+
+- **Language:** 100% [Kotlin](https://kotlinlang.org/) with [Coroutines](https://kotlinlang.org/docs/coroutines-overview.html) and [Flow](https://kotlinlang.org/docs/flow.html)
+- **UI:** [Jetpack Compose](https://developer.android.com/jetpack/compose), [Material 3](https://m3.material.io/), Custom Compose `Canvas` charts, and [Jetpack Glance](https://developer.android.com/develop/ui/compose/glance) for app widgets
+- **Dependency Injection:** [Dagger Hilt](https://dagger.dev/hilt/)
+- **Local Persistence:** [Room (SQLite)](https://developer.android.com/training/data-storage/room), [Jetpack DataStore](https://developer.android.com/topic/libraries/architecture/datastore), and local JSON storage
+- **Background Scheduling:** [AndroidX WorkManager](https://developer.android.com/topic/libraries/architecture/workmanager) for local auto-backups and 1-day-advance spend note reminders
+- **Security:** Android `BiometricPrompt`, `javax.crypto` (`PBKDF2WithHmacSHA256` + `AES/GCM/NoPadding`), and canonical path validation for ZIP imports
+- **Functional & Quality Tooling:** [Arrow-kt](https://arrow-kt.io/), Kotlinx Serialization, OpenCSV, Kotest, MockK, and Detekt
+
+---
+
+## Building Locally
+
+Requirements: **JDK 17+** and **Android SDK (API 35/36)**.
 
 ```bash
-keytool -genkeypair -v \
-  -keystore sign.jks \
-  -alias trackspend \
-  -keyalg RSA \
-  -keysize 2048 \
-  -validity 10000
+./gradlew assembleDebug
+./gradlew testDebugUnitTest
+./gradlew detekt
 ```
-
-Encode `sign.jks` to base64:
-- **Linux/macOS:** `base64 -w 0 sign.jks`
-- **Windows PowerShell:** `[Convert]::ToBase64String([IO.File]::ReadAllBytes("sign.jks")) | Set-Clipboard`
-
-Add these 4 **Repository Secrets** in GitHub (**Settings → Secrets and variables → Actions**):
-1. `SIGNING_KEYSTORE` — base64 string of `sign.jks`
-2. `SIGNING_KEY_ALIAS` — alias you chose (e.g. `trackspend`)
-3. `SIGNING_STORE_PASSWORD` — keystore password
-4. `SIGNING_KEY_PASSWORD` — key password
 
 ---
 
 ## License & Attribution
 
-Trackspend is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE).  
-Originally forked from [Ivy-Apps/ivy-wallet](https://github.com/Ivy-Apps/ivy-wallet).
+Trackspend is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE).
+
+It is an independent fork of [Ivy Wallet](https://github.com/Ivy-Apps/ivy-wallet).

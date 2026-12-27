@@ -2,6 +2,7 @@ package com.ivy.data.backup
 
 import kotlinx.collections.immutable.ImmutableList
 
+@Suppress("DataClassDefaultValues")
 data class ImportResult(
     val rowsFound: Int,
     val transactionsImported: Int,

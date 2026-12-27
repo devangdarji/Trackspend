@@ -62,6 +62,7 @@ data class TagBreakdownItem(
 )
 
 @Immutable
+@Suppress("DataClassDefaultValues")
 data class InsightsUiState(
     val loading: Boolean = true,
     val currency: String = "",

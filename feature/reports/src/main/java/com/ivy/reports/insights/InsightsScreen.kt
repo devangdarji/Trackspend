@@ -225,10 +225,11 @@ private fun SummaryGrid(state: InsightsUiState) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            val netPrefix = if (state.netCashflow >= 0) "+" else ""
             MetricCard(
                 modifier = Modifier.weight(1f),
                 title = "Net Cashflow",
-                value = "${if (state.netCashflow >= 0) "+" else ""}${state.netCashflow.format(state.currency)} ${state.currency}",
+                value = "$netPrefix${state.netCashflow.format(state.currency)} ${state.currency}",
                 subtitle = null,
                 accentColor = if (state.netCashflow >= 0) Green else Red
             )
@@ -403,14 +404,16 @@ private fun HighlightsCard(state: InsightsUiState) {
             )
         )
         if (state.topExpenseAmount != null) {
+            val formattedTop = state.topExpenseAmount.format(state.currency)
             Text(
-                text = "Largest expense: ${state.topExpenseTitle} (${state.topExpenseAmount.format(state.currency)} ${state.currency})",
+                text = "Largest expense: ${state.topExpenseTitle} ($formattedTop ${state.currency})",
                 style = UI.typo.c.style(color = Gray, fontWeight = FontWeight.SemiBold)
             )
         }
         if (state.highestSpendDayAmount != null && state.highestSpendDayLabel != null) {
+            val formattedDay = state.highestSpendDayAmount.format(state.currency)
             Text(
-                text = "Peak day: ${state.highestSpendDayLabel} (${state.highestSpendDayAmount.format(state.currency)} ${state.currency})",
+                text = "Peak day: ${state.highestSpendDayLabel} ($formattedDay ${state.currency})",
                 style = UI.typo.c.style(color = Gray, fontWeight = FontWeight.SemiBold)
             )
         }

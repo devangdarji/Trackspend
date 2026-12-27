@@ -25,6 +25,7 @@ import java.time.LocalDate
 import javax.inject.Inject
 
 @Immutable
+@Suppress("DataClassDefaultValues")
 data class SpendNotesUiState(
     val currency: String = "INR",
     val activeNotes: ImmutableList<SpendNote> = persistentListOf(),

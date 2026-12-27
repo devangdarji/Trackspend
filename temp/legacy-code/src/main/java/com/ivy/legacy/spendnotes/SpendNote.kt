@@ -13,6 +13,7 @@ enum class SpendNoteRecurrence(val label: String) {
 }
 
 @Serializable
+@Suppress("DataClassDefaultValues")
 data class SpendNote(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
@@ -23,16 +24,16 @@ data class SpendNote(
     val notifyOneDayBefore: Boolean = true,
     val lastNotifiedForDueDate: String? = null,
     val isDone: Boolean = false,
-) {
-    fun dueDate(): LocalDate = LocalDate.parse(dueDateIso)
+)
 
-    fun nextCycleDate(): LocalDate {
-        val current = dueDate()
-        return when (recurrence) {
-            SpendNoteRecurrence.NONE -> current
-            SpendNoteRecurrence.WEEKLY -> current.plusWeeks(1)
-            SpendNoteRecurrence.MONTHLY -> current.plusMonths(1)
-            SpendNoteRecurrence.YEARLY -> current.plusYears(1)
-        }
+fun SpendNote.dueDate(): LocalDate = LocalDate.parse(dueDateIso)
+
+fun SpendNote.nextCycleDate(): LocalDate {
+    val current = dueDate()
+    return when (recurrence) {
+        SpendNoteRecurrence.NONE -> current
+        SpendNoteRecurrence.WEEKLY -> current.plusWeeks(1)
+        SpendNoteRecurrence.MONTHLY -> current.plusMonths(1)
+        SpendNoteRecurrence.YEARLY -> current.plusYears(1)
     }
 }

@@ -2,6 +2,7 @@ package com.ivy.settings
 
 import com.ivy.base.legacy.Theme
 
+@Suppress("DataClassDefaultValues")
 data class SettingsState(
     val currencyCode: String,
     val name: String,
