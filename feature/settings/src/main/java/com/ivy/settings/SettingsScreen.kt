@@ -628,36 +628,39 @@ private fun LocalAutoBackupSection(
     onChooseFolder: () -> Unit,
     onToggleAutoBackup: (Boolean) -> Unit,
     onRunNow: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    SettingsDefaultButton(
-        icon = R.drawable.ic_custom_category_m,
-        text = "Local auto-backup folder",
-        description = folderLabel ?: "Not configured (tap to choose folder)",
-        iconPadding = 6.dp
-    ) {
-        onChooseFolder()
-    }
-
-    Spacer(Modifier.height(12.dp))
-
-    AppSwitch(
-        lockApp = autoBackupActive,
-        onSetLockApp = onToggleAutoBackup,
-        text = "Daily local auto-backup",
-        description = lastTimeLabel?.let { "Last backup: $it" }
-            ?: "Saves local ZIP backups to your chosen folder",
-        icon = R.drawable.ic_vue_security_shield
-    )
-
-    if (folderLabel != null) {
-        Spacer(Modifier.height(12.dp))
-
+    Column(modifier = modifier) {
         SettingsDefaultButton(
-            icon = R.drawable.ic_export_csv,
-            text = "Run local backup now",
+            icon = R.drawable.ic_custom_category_m,
+            text = "Local auto-backup folder",
+            description = folderLabel ?: "Not configured (tap to choose folder)",
             iconPadding = 6.dp
         ) {
-            onRunNow()
+            onChooseFolder()
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        AppSwitch(
+            lockApp = autoBackupActive,
+            onSetLockApp = onToggleAutoBackup,
+            text = "Daily local auto-backup",
+            description = lastTimeLabel?.let { "Last backup: $it" }
+                ?: "Saves local ZIP backups to your chosen folder",
+            icon = R.drawable.ic_vue_security_shield
+        )
+
+        if (folderLabel != null) {
+            Spacer(Modifier.height(12.dp))
+
+            SettingsDefaultButton(
+                icon = R.drawable.ic_export_csv,
+                text = "Run local backup now",
+                iconPadding = 6.dp
+            ) {
+                onRunNow()
+            }
         }
     }
 }

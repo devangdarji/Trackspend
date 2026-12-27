@@ -545,13 +545,13 @@ private fun QuickAccess(
                 nav.navigateTo(SpendNotesScreen)
             }
 
-            Spacer(Modifier.weight(REMAINING_ROW_WEIGHT))
+            Spacer(Modifier.weight(RemainingRowWeight))
         }
     }
 }
 
 @Suppress("MagicNumber")
-private const val REMAINING_ROW_WEIGHT = 4f
+private const val RemainingRowWeight = 4f
 
 @Composable
 private fun MoreMenuButton(

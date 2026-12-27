@@ -51,6 +51,7 @@ data class MonthlyBarPoint(
 )
 
 @Immutable
+@Suppress("DataClassTypedIDs")
 data class CategoryBreakdownItem(
     val categoryId: CategoryId?,
     val name: String,

@@ -401,8 +401,10 @@ class SettingsViewModel @Inject constructor(
             chooseAutoBackupFolder()
             return
         }
-        localAutoBackupScheduler.runNow()
-        toaster.show("Local backup scheduled in background")
+        viewModelScope.launch {
+            localAutoBackupScheduler.runNow()
+            toaster.show("Local backup scheduled in background")
+        }
     }
 
     private fun switchTheme() {
