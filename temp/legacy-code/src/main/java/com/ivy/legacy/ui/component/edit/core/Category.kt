@@ -17,13 +17,15 @@ import com.ivy.wallet.ui.theme.components.WrapContentRow
 import com.ivy.wallet.ui.theme.components.getCustomIconIdS
 import com.ivy.wallet.ui.theme.findContrastTextColor
 import com.ivy.wallet.ui.theme.toComposeColor
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 @Composable
 fun Category(
     category: Category?,
-    selectedCategories: List<Category> = listOfNotNull(category),
     modifier: Modifier = Modifier,
+    selectedCategories: ImmutableList<Category> = persistentListOf(),
     onChooseCategory: () -> Unit,
 ) {
     val active = selectedCategories.ifEmpty { listOfNotNull(category) }

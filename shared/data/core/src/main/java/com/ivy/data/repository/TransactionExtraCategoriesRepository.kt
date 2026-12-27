@@ -29,7 +29,9 @@ class TransactionExtraCategoriesRepository @Inject constructor(
     private var cachedRaw: MutableMap<String, List<String>>? = null
 
     private fun storageFileOrNull(): File? =
-        context.filesDir?.let { File(it, FILE_NAME) }
+        context.filesDir
+            ?.takeIf { it.javaClass == File::class.java }
+            ?.let { File(it, FILE_NAME) }
 
     suspend fun findAllMap(): ImmutableMap<UUID, ImmutableList<CategoryId>> =
         withContext(dispatchers.io) {

@@ -11,7 +11,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import java.util.UUID
 
-@Suppress("DataClassDefaultValues")
+@Suppress("DataClassDefaultValues", "DataClassTypedIDs")
 data class ReportScreenState(
     val baseCurrency: String = "",
     val balance: Double = 0.0,

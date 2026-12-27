@@ -133,7 +133,8 @@ fun TransactionCard(
         TransactionHeaderRow(
             transaction = transaction,
             categories = baseData.categories,
-            extraCategoryIds = baseData.extraCategoriesByTransactionId[transaction.id].orEmpty(),
+            extraCategoryIds = baseData.extraCategoriesByTransactionId[transaction.id]
+                ?: persistentListOf(),
             accounts = baseData.accounts,
             shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions
         )
@@ -310,7 +311,7 @@ private fun ColumnScope.TransactionTags(tags: ImmutableList<LegacyTag>) {
 private fun TransactionHeaderRow(
     transaction: Transaction,
     categories: List<Category>,
-    extraCategoryIds: List<CategoryId>,
+    extraCategoryIds: ImmutableList<CategoryId>,
     accounts: List<Account>,
     shouldShowAccountSpecificColorInTransactions: Boolean,
 ) {

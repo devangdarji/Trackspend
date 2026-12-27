@@ -179,6 +179,7 @@ class ImportViewModel @Inject constructor(
 
     private companion object {
         const val PERCENT_SCALE = 100
+
         @Suppress("MagicNumber")
         const val MAX_IMPORT_FILE_BYTES = 50L * 1024L * 1024L
     }

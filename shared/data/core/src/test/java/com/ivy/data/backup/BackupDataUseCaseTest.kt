@@ -1,5 +1,6 @@
 package com.ivy.data.backup
 
+import android.content.Context
 import com.ivy.base.TestDispatchersProvider
 import com.ivy.base.di.KotlinxSerializationModule
 import com.ivy.data.DataObserver
@@ -21,9 +22,11 @@ import com.ivy.data.repository.mapper.AccountMapper
 import com.ivy.data.testResource
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.nio.file.Files
 
 class BackupDataUseCaseTest {
     private fun newBackupDataUseCase(
@@ -81,7 +84,9 @@ class BackupDataUseCaseTest {
             tagAssociationReader = tagAssociationDao,
             tagAssociationWriter = tagAssociationDao,
             extraCategoriesRepository = TransactionExtraCategoriesRepository(
-                context = mockk(relaxed = true),
+                context = mockk<Context>(relaxed = true).apply {
+                    every { filesDir } returns Files.createTempDirectory("extra-cats-test").toFile()
+                },
                 dispatchers = TestDispatchersProvider,
                 json = KotlinxSerializationModule.provideJson(),
             ),

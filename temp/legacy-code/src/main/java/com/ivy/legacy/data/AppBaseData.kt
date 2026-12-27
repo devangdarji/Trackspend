@@ -10,7 +10,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import java.util.UUID
 
 @Immutable
-@Suppress("DataClassDefaultValues")
+@Suppress("DataClassDefaultValues", "DataClassTypedIDs")
 data class AppBaseData(
     val baseCurrency: String,
     val accounts: ImmutableList<Account>,

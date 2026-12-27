@@ -89,6 +89,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -355,7 +356,7 @@ private fun BoxWithConstraintsScope.UI(
         Spacer(Modifier.height(32.dp))
 
         val selectedCategoryList = remember(category, extraCategories) {
-            (listOfNotNull(category) + extraCategories).distinctBy { it.id }
+            (listOfNotNull(category) + extraCategories).distinctBy { it.id }.toImmutableList()
         }
         Category(
             category = category,

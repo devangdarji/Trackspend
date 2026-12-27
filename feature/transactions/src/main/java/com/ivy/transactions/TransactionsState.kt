@@ -14,7 +14,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import java.util.UUID
 
 @Immutable
-@Suppress("DataClassDefaultValues")
+@Suppress("DataClassDefaultValues", "DataClassTypedIDs")
 data class TransactionsState(
     val period: TimePeriod,
     val baseCurrency: String,
