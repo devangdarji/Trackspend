@@ -1,0 +1,130 @@
+name: Release APK (Manual Tag)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: 'Release tag / version name (e.g. v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate release tag & resolve signing config
+        id: meta
+        env:
+          RAW_TAG: ${{ inputs.version_tag }}
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          TAG_NAME="${RAW_TAG#refs/tags/}"
+          TAG_NAME="$(echo "$TAG_NAME" | xargs)"
+          if [ -z "$TAG_NAME" ]; then
+            echo "::error::version_tag must not be empty."
+            exit 1
+          fi
+          if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG_NAME already exists. Choose a new version tag."
+            exit 1
+          fi
+
+          if [ -n "$SIGNING_KEYSTORE" ] && [ -n "$SIGNING_KEY_ALIAS" ] && [ -n "$SIGNING_STORE_PASSWORD" ] && [ -n "$SIGNING_KEY_PASSWORD" ]; then
+            echo "USE_CUSTOM_KEYSTORE=true" >> "$GITHUB_ENV"
+            echo "Using private release keystore from GitHub Secrets."
+          else
+            echo "USE_CUSTOM_KEYSTORE=false" >> "$GITHUB_ENV"
+            echo "::notice::SIGNING_* secrets not set; using fallback repo keystore (debug.jks) for personal release signing."
+          fi
+
+          VERSION_NAME="${TAG_NAME#v}"
+          # Monotonically increasing versionCode (epoch minutes, always > 207 and < 2^31-1)
+          # Ensures Android always accepts newer releases as clean in-place updates.
+          VERSION_CODE="$(($(date -u +%s) / 60))"
+
+          echo "TAG_NAME=$TAG_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "Prepared release $TAG_NAME (versionName=$VERSION_NAME, versionCode=$VERSION_CODE)"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare release keystore
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+        run: |
+          if [ "${{ env.USE_CUSTOM_KEYSTORE }}" = "true" ]; then
+            echo "$SIGNING_KEYSTORE" | base64 -d > sign.jks
+          else
+            cp debug.jks sign.jks
+          fi
+
+      - name: Grant Gradle wrapper execute permission
+        run: chmod +x ./gradlew
+
+      - name: Build signed Release APK
+        env:
+          CUSTOM_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          CUSTOM_STORE_PWD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          CUSTOM_KEY_PWD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ "${{ env.USE_CUSTOM_KEYSTORE }}" = "true" ]; then
+            export SIGNING_KEY_ALIAS="$CUSTOM_ALIAS"
+            export SIGNING_STORE_PASSWORD="$CUSTOM_STORE_PWD"
+            export SIGNING_KEY_PASSWORD="$CUSTOM_KEY_PWD"
+          else
+            export SIGNING_KEY_ALIAS="debug"
+            export SIGNING_STORE_PASSWORD="IVY7834!DEbug"
+            export SIGNING_KEY_PASSWORD="IVY7834!DEbug"
+          fi
+          ./gradlew assembleRelease \
+            -PversionName="${{ env.VERSION_NAME }}" \
+            -PversionCode="${{ env.VERSION_CODE }}" \
+            --no-daemon
+
+      - name: Prepare release APK file
+        run: |
+          APK_PATH="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::Release APK not found."
+            exit 1
+          fi
+          cp "$APK_PATH" "Trackspend-${{ env.TAG_NAME }}.apk"
+
+      - name: Create and push Git tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${{ env.TAG_NAME }}" -m "Release ${{ env.TAG_NAME }} (code ${{ env.VERSION_CODE }})"
+          git push origin "${{ env.TAG_NAME }}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          name: Trackspend ${{ env.TAG_NAME }}
+          generate_release_notes: true
+          files: Trackspend-${{ env.TAG_NAME }}.apk
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f sign.jks
