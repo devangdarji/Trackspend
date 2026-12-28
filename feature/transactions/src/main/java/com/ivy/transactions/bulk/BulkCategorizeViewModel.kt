@@ -77,7 +77,11 @@ sealed interface BulkCategorizeEvent {
     data class Search(val query: String) : BulkCategorizeEvent
     data object FilterAll : BulkCategorizeEvent
     data object FilterUncategorized : BulkCategorizeEvent
+
+    @Suppress("DataClassTypedIDs")
     data class FilterCategory(val categoryId: CategoryId) : BulkCategorizeEvent
+
+    @Suppress("DataClassTypedIDs")
     data class ToggleSelection(val transactionId: UUID) : BulkCategorizeEvent
     data object SelectAllVisible : BulkCategorizeEvent
     data object ClearSelection : BulkCategorizeEvent

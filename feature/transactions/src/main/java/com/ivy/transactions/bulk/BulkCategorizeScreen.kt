@@ -98,7 +98,7 @@ fun BoxWithConstraintsScope.BulkCategorizeScreen(
             selectedCategoryId = state.filterCategoryId,
             categories = state.categories,
             onFilterAll = { viewModel.onEvent(BulkCategorizeEvent.FilterAll) },
-            onFilterUncategorized = { viewModel.onEvent(BulkCategorizeEvent.FilterUncategorized) },
+            onFilterNoCategory = { viewModel.onEvent(BulkCategorizeEvent.FilterUncategorized) },
             onFilterCategory = { viewModel.onEvent(BulkCategorizeEvent.FilterCategory(it)) },
         )
 
@@ -176,7 +176,7 @@ private fun CategoryFilterChips(
     selectedCategoryId: CategoryId?,
     categories: ImmutableList<Category>,
     onFilterAll: () -> Unit,
-    onFilterUncategorized: () -> Unit,
+    onFilterNoCategory: () -> Unit,
     onFilterCategory: (CategoryId) -> Unit,
 ) {
     Row(
@@ -194,7 +194,7 @@ private fun CategoryFilterChips(
         FilterChipPill(
             label = "Uncategorized",
             selected = filterMode == BulkCategoryFilter.UNCATEGORIZED,
-            onClick = onFilterUncategorized
+            onClick = onFilterNoCategory
         )
         categories.forEach { cat ->
             FilterChipPill(

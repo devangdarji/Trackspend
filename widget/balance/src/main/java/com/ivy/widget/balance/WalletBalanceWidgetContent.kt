@@ -30,6 +30,8 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.ivy.ui.R
 
+private val ExpenseWidgetTextColor = Color(0xFFF4D9DD)
+
 @Composable
 fun WalletBalanceWidgetContent(
     appLocked: Boolean,
@@ -166,7 +168,7 @@ fun IncomeExpenseSection(
                 style = TextStyle(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = ColorProvider(Color(0xFFF4D9DD))
+                    color = ColorProvider(ExpenseWidgetTextColor)
                 )
             )
         }

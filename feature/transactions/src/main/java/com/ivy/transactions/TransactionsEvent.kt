@@ -20,6 +20,8 @@ sealed interface TransactionsEvent {
     data class NextMonth(val screen: TransactionsScreen) : TransactionsEvent
     data class PreviousMonth(val screen: TransactionsScreen) : TransactionsEvent
     data class Delete(val screen: TransactionsScreen) : TransactionsEvent
+
+    @Suppress("DataClassTypedIDs")
     data class DeleteCategoryWithReassign(
         val screen: TransactionsScreen,
         val targetCategoryId: UUID?,
