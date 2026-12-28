@@ -152,6 +152,9 @@ fun BoxWithConstraintsScope.EditTransactionScreen(screen: EditTransactionScreen)
         onCategoriesChange = {
             viewModel.onEvent(EditTransactionViewEvent.OnCategoriesChanged(it))
         },
+        onReorderCategories = {
+            viewModel.onEvent(EditTransactionViewEvent.ReorderCategories(it))
+        },
         onAccountChange = {
             viewModel.onEvent(EditTransactionViewEvent.OnAccountChanged(it))
         },
@@ -243,6 +246,7 @@ private fun BoxWithConstraintsScope.UI(
     onTagOperation: (EditTransactionViewEvent.TagEvent) -> Unit = {},
     extraCategories: ImmutableList<Category> = persistentListOf(),
     onCategoriesChange: (List<Category>) -> Unit = {},
+    onReorderCategories: ((List<Category>) -> Unit)? = null,
     loanData: EditTransactionDisplayLoan = EditTransactionDisplayLoan(),
     backgroundProcessing: Boolean = false,
     hasChanges: Boolean = false,
@@ -589,6 +593,7 @@ private fun BoxWithConstraintsScope.UI(
                 amountModalShown = true
             }
         },
+        onReorderCategories = onReorderCategories,
         dismiss = {
             chooseCategoryModalVisible = false
         }

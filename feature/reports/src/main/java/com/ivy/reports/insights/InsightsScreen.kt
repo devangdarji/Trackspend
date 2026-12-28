@@ -31,7 +31,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ivy.design.l0_system.UI
@@ -97,6 +100,64 @@ fun BoxWithConstraintsScope.InsightsScreen(
                 currency = state.currency
             )
             Spacer(Modifier.height(16.dp))
+        }
+
+        if (state.highestSpendCategory != null || state.mostFrequentCategory != null) {
+            item {
+                CategorySpotlightRow(
+                    highestSpend = state.highestSpendCategory,
+                    mostFrequent = state.mostFrequentCategory,
+                    currency = state.currency,
+                    onCategoryClick = { cat ->
+                        nav.navigateTo(
+                            TransactionsScreen(
+                                categoryId = cat.categoryId?.value,
+                                unspecifiedCategory = cat.categoryId == null
+                            )
+                        )
+                    }
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+
+        if (state.topCategories.isNotEmpty() && state.totalExpense > 0.0) {
+            item {
+                CategoryDonutChartCard(
+                    categories = state.topCategories,
+                    totalExpense = state.totalExpense,
+                    currency = state.currency
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+
+        if (state.weekdayBreakdown.any { it.amount > 0.0 }) {
+            item {
+                WeekdaySpendChartCard(
+                    points = state.weekdayBreakdown,
+                    currency = state.currency
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+
+        if (state.mostFrequentCategories.isNotEmpty()) {
+            item {
+                MostFrequentCategoriesCard(
+                    categories = state.mostFrequentCategories,
+                    currency = state.currency,
+                    onCategoryClick = { cat ->
+                        nav.navigateTo(
+                            TransactionsScreen(
+                                categoryId = cat.categoryId?.value,
+                                unspecifiedCategory = cat.categoryId == null
+                            )
+                        )
+                    }
+                )
+                Spacer(Modifier.height(16.dp))
+            }
         }
 
         if (state.topExpenseAmount != null || state.highestSpendDayAmount != null) {
@@ -525,5 +586,410 @@ private fun TagSpendRow(
                 fontWeight = FontWeight.ExtraBold
             )
         )
+    }
+}
+
+@Composable
+@Suppress("MagicNumber")
+private fun CategorySpotlightRow(
+    highestSpend: CategoryBreakdownItem?,
+    mostFrequent: CategoryBreakdownItem?,
+    currency: String,
+    onCategoryClick: (CategoryBreakdownItem) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (highestSpend != null) {
+            SpotlightCategoryCard(
+                title = "Highest Spend",
+                category = highestSpend,
+                primaryText = "${highestSpend.amount.format(currency)} $currency",
+                secondaryText = "${highestSpend.sharePercent.format(1)}% of total spend",
+                onClick = { onCategoryClick(highestSpend) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (mostFrequent != null) {
+            SpotlightCategoryCard(
+                title = "Most Frequent",
+                category = mostFrequent,
+                primaryText = "${mostFrequent.transactionCount} tx",
+                secondaryText = "Avg ${mostFrequent.avgAmount.format(currency)} $currency",
+                onClick = { onCategoryClick(mostFrequent) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpotlightCategoryCard(
+    title: String,
+    category: CategoryBreakdownItem,
+    primaryText: String,
+    secondaryText: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(UI.shapes.r4)
+            .background(UI.colors.medium)
+            .clickable(onClick = onClick)
+            .padding(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(UI.shapes.rFull)
+                    .background(Color(category.colorInt))
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = title,
+                style = UI.typo.c.style(color = Gray, fontWeight = FontWeight.SemiBold)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = category.name,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = UI.typo.b2.style(
+                color = UI.colors.pureInverse,
+                fontWeight = FontWeight.ExtraBold
+            )
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = primaryText,
+            style = UI.typo.nB2.style(
+                color = Color(category.colorInt),
+                fontWeight = FontWeight.ExtraBold
+            )
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = secondaryText,
+            style = UI.typo.c.style(color = Gray, fontWeight = FontWeight.Medium)
+        )
+    }
+}
+
+@Composable
+@Suppress("MagicNumber")
+private fun CategoryDonutChartCard(
+    categories: ImmutableList<CategoryBreakdownItem>,
+    totalExpense: Double,
+    currency: String,
+) {
+    val sliceItems = categories.take(5)
+    val accountedPercent = sliceItems.sumOf { it.sharePercent }
+    val otherPercent = (100.0 - accountedPercent).coerceAtLeast(0.0)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(UI.shapes.r4)
+            .background(UI.colors.medium)
+            .padding(16.dp)
+    ) {
+        Text(
+            text = "Category Breakdown",
+            style = UI.typo.b2.style(
+                color = UI.colors.pureInverse,
+                fontWeight = FontWeight.ExtraBold
+            )
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(132.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokeWidth = 24f
+                    val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+                    val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
+                    var startAngle = -90f
+
+                    sliceItems.forEach { cat ->
+                        val sweep = ((cat.sharePercent / 100.0) * 360.0).toFloat()
+                        if (sweep > 1.5f) {
+                            drawArc(
+                                color = Color(cat.colorInt),
+                                startAngle = startAngle,
+                                sweepAngle = (sweep - 2f).coerceAtLeast(1f),
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                            )
+                            startAngle += sweep
+                        }
+                    }
+                    if (otherPercent > 1.0) {
+                        val sweep = ((otherPercent / 100.0) * 360.0).toFloat()
+                        drawArc(
+                            color = Gray,
+                            startAngle = startAngle,
+                            sweepAngle = (sweep - 2f).coerceAtLeast(1f),
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                        )
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "Spent",
+                        style = UI.typo.c.style(color = Gray)
+                    )
+                    Text(
+                        text = "${totalExpense.format(currency)}",
+                        style = UI.typo.nB2.style(
+                            color = UI.colors.pureInverse,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                sliceItems.forEach { cat ->
+                    DonutLegendItem(
+                        color = Color(cat.colorInt),
+                        name = cat.name,
+                        percentText = "${cat.sharePercent.format(1)}%"
+                    )
+                }
+                if (otherPercent > 1.0) {
+                    DonutLegendItem(
+                        color = Gray,
+                        name = "Other",
+                        percentText = "${otherPercent.format(1)}%"
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DonutLegendItem(
+    color: Color,
+    name: String,
+    percentText: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(UI.shapes.rFull)
+                    .background(color)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = name,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = UI.typo.c.style(
+                    color = UI.colors.pureInverse,
+                    fontWeight = FontWeight.SemiBold
+                )
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = percentText,
+            style = UI.typo.nC.style(color = Gray, fontWeight = FontWeight.Bold)
+        )
+    }
+}
+
+@Composable
+@Suppress("MagicNumber")
+private fun WeekdaySpendChartCard(
+    points: ImmutableList<WeekdaySpendPoint>,
+    currency: String,
+) {
+    val maxAmount = max(1.0, points.maxOfOrNull { it.amount } ?: 1.0)
+    val peakDayLabel = points.maxByOrNull { it.amount }?.dayLabel
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(UI.shapes.r4)
+            .background(UI.colors.medium)
+            .padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Spending by Day of Week",
+                style = UI.typo.b2.style(
+                    color = UI.colors.pureInverse,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            )
+            if (peakDayLabel != null) {
+                Text(
+                    text = "Peak: $peakDayLabel",
+                    style = UI.typo.c.style(color = Gray, fontWeight = FontWeight.Bold)
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(110.dp)
+        ) {
+            if (points.isEmpty()) return@Canvas
+            val groupWidth = size.width / points.size
+            val barWidth = (groupWidth * 0.48f).coerceAtLeast(12f)
+            points.forEachIndexed { idx, point ->
+                val ratio = (point.amount / maxAmount).toFloat()
+                val barHeight = (ratio * size.height).coerceAtLeast(if (point.amount > 0) 6f else 2f)
+                val barColor = if (point.dayLabel == peakDayLabel && point.amount > 0) {
+                    Red
+                } else {
+                    Color(0xFF9EA5B3)
+                }
+                val x = groupWidth * idx + (groupWidth - barWidth) / 2f
+                drawRoundRect(
+                    color = barColor,
+                    topLeft = Offset(x, size.height - barHeight),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = CornerRadius(10f, 10f)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceAround
+        ) {
+            points.forEach { p ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = p.dayLabel,
+                        style = UI.typo.c.style(
+                            color = if (p.dayLabel == peakDayLabel && p.amount > 0) {
+                                UI.colors.pureInverse
+                            } else {
+                                Gray
+                            },
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    Text(
+                        text = if (p.amount > 0) p.amount.format(currency) else "-",
+                        style = UI.typo.nC.style(color = Gray)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+@Suppress("MagicNumber")
+private fun MostFrequentCategoriesCard(
+    categories: ImmutableList<CategoryBreakdownItem>,
+    currency: String,
+    onCategoryClick: (CategoryBreakdownItem) -> Unit,
+) {
+    val maxCount = max(1, categories.maxOfOrNull { it.transactionCount } ?: 1)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(UI.shapes.r4)
+            .background(UI.colors.medium)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "Most Frequently Used Categories",
+            style = UI.typo.b2.style(
+                color = UI.colors.pureInverse,
+                fontWeight = FontWeight.ExtraBold
+            )
+        )
+        categories.take(6).forEach { item ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onCategoryClick(item) }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = item.name,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                        style = UI.typo.c.style(
+                            color = UI.colors.pureInverse,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "${item.transactionCount} tx · avg ${item.avgAmount.format(currency)} $currency",
+                        style = UI.typo.nC.style(color = Gray, fontWeight = FontWeight.SemiBold)
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(7.dp)
+                        .clip(UI.shapes.rFull)
+                        .background(UI.colors.pure)
+                ) {
+                    val fraction = (item.transactionCount.toFloat() / maxCount.toFloat())
+                        .coerceIn(0.05f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction)
+                            .height(7.dp)
+                            .clip(UI.shapes.rFull)
+                            .background(Color(item.colorInt))
+                    )
+                }
+            }
+        }
     }
 }

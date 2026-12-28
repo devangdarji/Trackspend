@@ -3,15 +3,23 @@ package com.ivy.wallet.ui.theme.modal.edit
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +34,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ivy.data.model.Category
@@ -54,6 +63,8 @@ import com.ivy.wallet.ui.theme.modal.ModalSave
 import com.ivy.wallet.ui.theme.modal.ModalSkip
 import com.ivy.wallet.ui.theme.modal.ModalTitle
 import com.ivy.wallet.ui.theme.toComposeColor
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import java.util.UUID
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
@@ -71,6 +82,7 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
     selectedCategories: List<Category> = listOfNotNull(initialCategory),
     multiSelect: Boolean = false,
     onCategoriesChanged: ((List<Category>) -> Unit)? = null,
+    onReorderCategories: ((List<Category>) -> Unit)? = null,
     dismiss: () -> Unit
 ) {
     var selectedCategory by remember(initialCategory) {
@@ -79,13 +91,24 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
     var pickedCategories by remember(visible, selectedCategories, initialCategory) {
         mutableStateOf(selectedCategories)
     }
+    var reorderMode by remember(visible) {
+        mutableStateOf(false)
+    }
+    var orderedCategories by remember(categories, visible) {
+        mutableStateOf(categories)
+    }
 
     IvyModal(
         id = id,
         visible = visible,
         dismiss = dismiss,
         PrimaryAction = {
-            if (multiSelect) {
+            if (reorderMode && onReorderCategories != null) {
+                ModalSave {
+                    onReorderCategories(orderedCategories)
+                    reorderMode = false
+                }
+            } else if (multiSelect) {
                 ModalSave {
                     onCategoriesChanged?.invoke(pickedCategories)
                     onCategoryChanged(pickedCategories.firstOrNull())
@@ -109,63 +132,196 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
 
         Spacer(Modifier.height(32.dp))
 
-        ModalTitle(
-            text = if (multiSelect) {
-                "Choose Categories (${pickedCategories.size})"
-            } else {
-                stringResource(R.string.choose_category)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = 24.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                ModalTitle(
+                    text = when {
+                        reorderMode -> "Reorder Categories"
+                        multiSelect -> "Choose Categories (${pickedCategories.size})"
+                        else -> stringResource(R.string.choose_category)
+                    }
+                )
             }
-        )
+            if (onReorderCategories != null && categories.size > 1) {
+                Text(
+                    modifier = Modifier
+                        .clip(UI.shapes.rFull)
+                        .background(if (reorderMode) UI.colors.pureInverse else UI.colors.medium)
+                        .clickable {
+                            if (reorderMode) {
+                                onReorderCategories(orderedCategories)
+                                reorderMode = false
+                            } else {
+                                orderedCategories = categories
+                                reorderMode = true
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    text = if (reorderMode) "Done" else "Reorder",
+                    style = UI.typo.c.style(
+                        color = if (reorderMode) UI.colors.pure else UI.colors.pureInverse,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            }
+        }
 
         Spacer(Modifier.height(24.dp))
 
-        CategoryPicker(
-            categories = categories,
-            selectedCategories = if (multiSelect) pickedCategories else listOfNotNull(selectedCategory),
-            multiSelect = multiSelect,
-            showCategoryModal = showCategoryModal,
-            onEditCategory = {
-                showCategoryModal(it)
-            },
-            onSelected = { clicked ->
-                if (multiSelect) {
-                    if (clicked == null) {
-                        pickedCategories = emptyList()
-                    } else {
-                        val exists = pickedCategories.any { it.id == clicked.id }
-                        pickedCategories = if (exists) {
-                            pickedCategories.filterNot { it.id == clicked.id }
+        if (reorderMode) {
+            CategoryReorderList(
+                categories = orderedCategories.toImmutableList(),
+                onUpdateOrder = { updated ->
+                    orderedCategories = updated
+                }
+            )
+        } else {
+            CategoryPicker(
+                categories = categories,
+                selectedCategories = if (multiSelect) pickedCategories else listOfNotNull(selectedCategory),
+                multiSelect = multiSelect,
+                showCategoryModal = showCategoryModal,
+                onEditCategory = {
+                    showCategoryModal(it)
+                },
+                onSelected = { clicked ->
+                    if (multiSelect) {
+                        if (clicked == null) {
+                            pickedCategories = emptyList()
                         } else {
-                            pickedCategories + clicked
+                            val exists = pickedCategories.any { it.id == clicked.id }
+                            pickedCategories = if (exists) {
+                                pickedCategories.filterNot { it.id == clicked.id }
+                            } else {
+                                pickedCategories + clicked
+                            }
                         }
+                    } else {
+                        selectedCategory = clicked
+                        save(
+                            shouldDismissModal = clicked != null,
+                            category = clicked,
+                            onCategoryChanged = onCategoryChanged,
+                            dismiss = dismiss
+                        )
                     }
-                } else {
-                    selectedCategory = clicked
-                    save(
-                        shouldDismissModal = clicked != null,
-                        category = clicked,
-                        onCategoryChanged = onCategoryChanged,
-                        dismiss = dismiss
-                    )
+                },
+                onDeselectCategory = { cat ->
+                    if (multiSelect) {
+                        pickedCategories = pickedCategories.filterNot { it.id == cat.id }
+                    } else {
+                        selectedCategory = null
+                        save(
+                            shouldDismissModal = false,
+                            category = null,
+                            onCategoryChanged = onCategoryChanged,
+                            dismiss = dismiss
+                        )
+                    }
                 }
-            },
-            onDeselectCategory = { cat ->
-                if (multiSelect) {
-                    pickedCategories = pickedCategories.filterNot { it.id == cat.id }
-                } else {
-                    selectedCategory = null
-                    save(
-                        shouldDismissModal = false,
-                        category = null,
-                        onCategoryChanged = onCategoryChanged,
-                        dismiss = dismiss
-                    )
-                }
-            }
-        )
+            )
+        }
 
         Spacer(Modifier.height(56.dp))
     }
+}
+
+@Composable
+@Suppress("MagicNumber")
+private fun CategoryReorderList(
+    categories: ImmutableList<Category>,
+    onUpdateOrder: (List<Category>) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 340.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            modifier = Modifier.padding(bottom = 4.dp),
+            text = "Pin frequent categories to the top with arrows or Top.",
+            style = UI.typo.c.style(color = com.ivy.wallet.ui.theme.Gray)
+        )
+        categories.forEachIndexed { index, cat ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(UI.shapes.r4)
+                    .background(UI.colors.medium)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val catColor = cat.color.value.toComposeColor()
+                ItemIconSDefaultIcon(
+                    modifier = Modifier.background(catColor, CircleShape),
+                    iconName = cat.icon?.id,
+                    defaultIcon = R.drawable.ic_custom_category_s,
+                    tint = findContrastTextColor(catColor)
+                )
+                Text(
+                    modifier = Modifier.weight(1f),
+                    text = cat.name.value,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = UI.typo.b2.style(
+                        color = UI.colors.pureInverse,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+                if (index > 0) {
+                    ReorderActionChip(label = "Top") {
+                        val updated = categories.toMutableList()
+                        val moved = updated.removeAt(index)
+                        updated.add(0, moved)
+                        onUpdateOrder(updated)
+                    }
+                    ReorderActionChip(label = "Up") {
+                        val updated = categories.toMutableList()
+                        val moved = updated.removeAt(index)
+                        updated.add(index - 1, moved)
+                        onUpdateOrder(updated)
+                    }
+                }
+                if (index < categories.lastIndex) {
+                    ReorderActionChip(label = "Dn") {
+                        val updated = categories.toMutableList()
+                        val moved = updated.removeAt(index)
+                        updated.add(index + 1, moved)
+                        onUpdateOrder(updated)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReorderActionChip(
+    label: String,
+    onClick: () -> Unit,
+) {
+    Text(
+        modifier = Modifier
+            .clip(UI.shapes.rFull)
+            .background(UI.colors.pure)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        text = label,
+        style = UI.typo.c.style(
+            color = UI.colors.pureInverse,
+            fontWeight = FontWeight.Bold
+        )
+    )
 }
 
 private fun save(

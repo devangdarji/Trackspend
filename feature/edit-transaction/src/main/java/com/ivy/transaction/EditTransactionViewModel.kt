@@ -326,6 +326,8 @@ class EditTransactionViewModel @Inject constructor(
             is EditTransactionViewEvent.OnAmountChanged -> onAmountChanged(event.newAmount)
             is EditTransactionViewEvent.OnCategoryChanged -> onCategoryChanged(event.newCategory)
             is EditTransactionViewEvent.OnCategoriesChanged -> onCategoriesChanged(event.newCategories)
+            is EditTransactionViewEvent.ReorderCategories ->
+                reorderCategories(event.reorderedCategories)
             is EditTransactionViewEvent.OnDescriptionChanged ->
                 onDescriptionChanged(event.newDescription)
 
@@ -1026,12 +1028,23 @@ class EditTransactionViewModel @Inject constructor(
         }
     }
 
+    private fun reorderCategories(reorderedCategories: List<Category>) {
+        categories = reorderedCategories.toImmutableList()
+        viewModelScope.launch {
+            ioThread {
+                reorderedCategories.forEachIndexed { index, cat ->
+                    categoryRepository.save(cat.copy(orderNum = index.toDouble()))
+                }
+            }
+        }
+    }
+
     private suspend fun sortCategories(): ImmutableList<Category> {
         val categories = categoryRepository.findAll()
         return if (shouldSortCategoriesAscending()) {
             categories.sortedBy { it.name.value }.toImmutableList()
         } else {
-            categories.toImmutableList()
+            categories.sortedBy { it.orderNum }.toImmutableList()
         }
     }
 

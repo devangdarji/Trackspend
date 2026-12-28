@@ -30,6 +30,7 @@ import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -62,6 +63,14 @@ data class CategoryBreakdownItem(
     val amount: Double,
     val sharePercent: Double,
     val transactionCount: Int,
+    val avgAmount: Double,
+)
+
+@Immutable
+data class WeekdaySpendPoint(
+    val dayLabel: String,
+    val amount: Double,
+    val transactionCount: Int,
 )
 
 @Immutable
@@ -86,6 +95,10 @@ data class InsightsUiState(
     val prevMonthExpense: Double = 0.0,
     val monthlyTrend: ImmutableList<MonthlyBarPoint> = persistentListOf(),
     val topCategories: ImmutableList<CategoryBreakdownItem> = persistentListOf(),
+    val mostFrequentCategories: ImmutableList<CategoryBreakdownItem> = persistentListOf(),
+    val highestSpendCategory: CategoryBreakdownItem? = null,
+    val mostFrequentCategory: CategoryBreakdownItem? = null,
+    val weekdayBreakdown: ImmutableList<WeekdaySpendPoint> = persistentListOf(),
     val topTags: ImmutableList<TagBreakdownItem> = persistentListOf(),
     val topExpenseTitle: String? = null,
     val topExpenseAmount: Double? = null,
@@ -164,6 +177,12 @@ class InsightsViewModel @Inject constructor(
             val prevMonthExpense = monthExpense(allTransactions, currentYm.minusMonths(1))
             val biggestExpense = expenses.maxByOrNull { it.value.amount.value }
             val topDay = findTopSpendDay(expenses)
+            val allCategoryBreakdowns = buildCategoryBreakdowns(
+                expenses = expenses,
+                categoriesById = categoriesById,
+                extraCategoriesByTrn = extraCategoriesByTrn,
+                totalExpense = totalExpense,
+            )
 
             InsightsUiState(
                 loading = false,
@@ -177,12 +196,23 @@ class InsightsViewModel @Inject constructor(
                 expenseChangeVsPrevPercent = calcExpenseChange(range, totalExpense, prevMonthExpense),
                 prevMonthExpense = prevMonthExpense,
                 monthlyTrend = buildMonthlyTrend(allTransactions, currentYm),
-                topCategories = buildTopCategories(
-                    expenses = expenses,
-                    categoriesById = categoriesById,
-                    extraCategoriesByTrn = extraCategoriesByTrn,
-                    totalExpense = totalExpense,
+                topCategories = allCategoryBreakdowns
+                    .sortedByDescending { it.amount }
+                    .take(MAX_BREAKDOWN_ITEMS)
+                    .toImmutableList(),
+                mostFrequentCategories = allCategoryBreakdowns
+                    .sortedWith(
+                        compareByDescending<CategoryBreakdownItem> { it.transactionCount }
+                            .thenByDescending { it.amount }
+                    )
+                    .take(MAX_BREAKDOWN_ITEMS)
+                    .toImmutableList(),
+                highestSpendCategory = allCategoryBreakdowns.maxByOrNull { it.amount },
+                mostFrequentCategory = allCategoryBreakdowns.maxWithOrNull(
+                    compareBy<CategoryBreakdownItem> { it.transactionCount }
+                        .thenBy { it.amount }
                 ),
+                weekdayBreakdown = buildWeekdayBreakdown(expenses),
                 topTags = buildTopTags(expenses, tagsById),
                 topExpenseTitle = biggestExpense?.title?.value ?: "Expense",
                 topExpenseAmount = biggestExpense?.value?.amount?.value,
@@ -253,12 +283,12 @@ class InsightsViewModel @Inject constructor(
         )
     }.toImmutableList()
 
-    private fun buildTopCategories(
+    private fun buildCategoryBreakdowns(
         expenses: List<Expense>,
         categoriesById: Map<CategoryId, Category>,
         extraCategoriesByTrn: ImmutableMap<UUID, ImmutableList<CategoryId>>,
         totalExpense: Double,
-    ): ImmutableList<CategoryBreakdownItem> {
+    ): List<CategoryBreakdownItem> {
         val grouped = mutableMapOf<CategoryId?, MutableList<Expense>>()
         expenses.forEach { exp ->
             val catIds = (listOfNotNull(exp.category) + extraCategoriesByTrn[exp.id.value].orEmpty())
@@ -271,23 +301,35 @@ class InsightsViewModel @Inject constructor(
                 }
             }
         }
-        return grouped
-            .map { (catId, list) ->
-                val sum = list.sumOf { it.value.amount.value }
-                val cat = catId?.let { categoriesById[it] }
-                val share = if (totalExpense > 0.0) (sum / totalExpense) * PERCENT_SCALE else 0.0
-                CategoryBreakdownItem(
-                    categoryId = catId,
-                    name = cat?.name?.value ?: "Uncategorized",
-                    colorInt = cat?.color?.value ?: DEFAULT_COLOR_INT,
-                    amount = sum,
-                    sharePercent = share,
-                    transactionCount = list.size,
-                )
-            }
-            .sortedByDescending { it.amount }
-            .take(MAX_BREAKDOWN_ITEMS)
-            .toImmutableList()
+        return grouped.map { (catId, list) ->
+            val sum = list.sumOf { it.value.amount.value }
+            val cat = catId?.let { categoriesById[it] }
+            val share = if (totalExpense > 0.0) (sum / totalExpense) * PERCENT_SCALE else 0.0
+            val count = list.size
+            CategoryBreakdownItem(
+                categoryId = catId,
+                name = cat?.name?.value ?: "Uncategorized",
+                colorInt = cat?.color?.value ?: DEFAULT_COLOR_INT,
+                amount = sum,
+                sharePercent = share,
+                transactionCount = count,
+                avgAmount = if (count > 0) sum / count else 0.0,
+            )
+        }
+    }
+
+    private fun buildWeekdayBreakdown(
+        expenses: List<Expense>,
+    ): ImmutableList<WeekdaySpendPoint> {
+        val byDay = expenses.groupBy { with(timeConverter) { it.time.toLocalDate().dayOfWeek } }
+        return DayOfWeek.entries.map { dow ->
+            val dayExpenses = byDay[dow].orEmpty()
+            WeekdaySpendPoint(
+                dayLabel = dow.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                amount = dayExpenses.sumOf { it.value.amount.value },
+                transactionCount = dayExpenses.size,
+            )
+        }.toImmutableList()
     }
 
     private fun buildTopTags(

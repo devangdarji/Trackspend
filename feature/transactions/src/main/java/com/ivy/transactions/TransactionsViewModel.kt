@@ -19,6 +19,9 @@ import com.ivy.data.db.dao.write.WritePlannedPaymentRuleDao
 import com.ivy.data.model.AccountId
 import com.ivy.data.model.Category
 import com.ivy.data.model.CategoryId
+import com.ivy.data.model.Expense
+import com.ivy.data.model.Income
+import com.ivy.data.model.Transfer
 import com.ivy.data.model.primitive.ColorInt
 import com.ivy.data.model.primitive.IconAsset
 import com.ivy.data.model.primitive.NotBlankTrimmedString
@@ -313,6 +316,16 @@ class TransactionsViewModel @Inject constructor(
     override fun onEvent(event: TransactionsEvent) {
         when (event) {
             is TransactionsEvent.Delete -> delete(event.screen)
+            is TransactionsEvent.DeleteCategoryWithReassign -> {
+                event.screen.categoryId?.let { catId ->
+                    viewModelScope.launch {
+                        deleteCategory(
+                            categoryId = catId,
+                            targetCategoryId = event.targetCategoryId,
+                        )
+                    }
+                }
+            }
             is TransactionsEvent.EditAccount -> editAccount(
                 event.screen,
                 event.account,
@@ -751,9 +764,35 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun deleteCategory(categoryId: UUID) {
+    private suspend fun deleteCategory(
+        categoryId: UUID,
+        targetCategoryId: UUID? = null,
+    ) {
         ioThread {
-            categoryRepository.deleteById(CategoryId(categoryId))
+            val oldCid = CategoryId(categoryId)
+            val newCid = targetCategoryId?.let(::CategoryId)
+            val extraMap = extraCategoriesRepository.findAllMap()
+            transactionRepository.findAll().forEach { trn ->
+                val extras = extraMap[trn.id.value].orEmpty()
+                val combined = (listOfNotNull(trn.category) + extras).distinct()
+                if (combined.contains(oldCid)) {
+                    val reassigned = combined.mapNotNull { cid ->
+                        if (cid == oldCid) newCid else cid
+                    }.distinct()
+                    val newPrimary = reassigned.firstOrNull()
+                    val newExtras = reassigned.drop(1)
+                    if (newPrimary != trn.category) {
+                        val updatedTrn = when (trn) {
+                            is Income -> trn.copy(category = newPrimary)
+                            is Expense -> trn.copy(category = newPrimary)
+                            is Transfer -> trn.copy(category = newPrimary)
+                        }
+                        transactionRepository.save(updatedTrn)
+                    }
+                    extraCategoriesRepository.setExtraCategories(trn.id.value, newExtras)
+                }
+            }
+            categoryRepository.deleteById(oldCid)
 
             nav.back()
         }

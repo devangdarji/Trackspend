@@ -158,7 +158,7 @@ fun IncomeExpenseSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(
-                ImageProvider(R.drawable.ic_expense),
+                ImageProvider(R.drawable.ic_expense_white),
                 resources.getString(R.string.expense)
             )
             Text(
@@ -166,7 +166,7 @@ fun IncomeExpenseSection(
                 style = TextStyle(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = ColorProvider(Color.Black)
+                    color = ColorProvider(Color(0xFFF4D9DD))
                 )
             )
         }

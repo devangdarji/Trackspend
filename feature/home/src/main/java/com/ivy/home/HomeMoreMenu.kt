@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,7 +35,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +43,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.text.style.TextOverflow
 import com.ivy.base.legacy.Theme
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
@@ -61,6 +60,7 @@ import com.ivy.legacy.utils.statusBarInset
 import com.ivy.legacy.utils.toDensityPx
 import com.ivy.legacy.utils.verticalSwipeListener
 import com.ivy.navigation.BudgetScreen
+import com.ivy.navigation.BulkCategorizeScreen
 import com.ivy.navigation.CategoriesScreen
 import com.ivy.navigation.InsightsScreen
 import com.ivy.navigation.IvyPreview
@@ -407,164 +407,147 @@ private fun QuickAccess(
 
         Spacer(Modifier.height(16.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.Top
-        ) {
-            Spacer(Modifier.weight(1f))
-
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_settings,
-                label = stringResource(R.string.settings)
-            ) {
-                nav.navigateTo(SettingsScreen)
+        val items = buildQuickAccessItems(
+            theme = theme,
+            onSwitchTheme = onSwitchTheme,
+            onNavigate = nav::navigateTo
+        )
+        items.chunked(MenuColumns).forEachIndexed { rowIndex, rowItems ->
+            if (rowIndex > 0) {
+                Spacer(Modifier.height(14.dp))
             }
-
-            Spacer(Modifier.weight(1f))
-
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_categories,
-                label = stringResource(R.string.categories)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                nav.navigateTo(CategoriesScreen)
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            MoreMenuButton(
-                icon = when (theme) {
-                    Theme.LIGHT -> R.drawable.home_more_menu_light_mode
-                    Theme.DARK -> R.drawable.home_more_menu_dark_mode
-                    Theme.AMOLED_DARK -> R.drawable.home_more_menu_amoled_dark_mode
-                    Theme.AUTO -> R.drawable.home_more_menu_auto_mode
-                },
-                label = when (theme) {
-                    Theme.LIGHT -> stringResource(R.string.light_mode)
-                    Theme.DARK -> stringResource(R.string.dark_mode)
-                    Theme.AMOLED_DARK -> stringResource(R.string.amoled_mode)
-                    Theme.AUTO -> stringResource(R.string.auto_mode)
-                },
-                backgroundColor = when (theme) {
-                    Theme.LIGHT -> UI.colors.pure
-                    Theme.DARK -> UI.colors.pureInverse
-                    Theme.AMOLED_DARK -> UI.colors.pureInverse
-                    Theme.AUTO -> UI.colors.pure
-                },
-                tint = when (theme) {
-                    Theme.LIGHT -> UI.colors.pureInverse
-                    Theme.DARK -> UI.colors.pure
-                    Theme.AMOLED_DARK -> UI.colors.pure
-                    Theme.AUTO -> UI.colors.pureInverse
+                rowItems.forEach { item ->
+                    MoreMenuButton(
+                        icon = item.icon,
+                        label = item.label,
+                        onClick = item.onClick,
+                        modifier = Modifier.weight(1f),
+                        backgroundColor = item.backgroundColor ?: UI.colors.pure,
+                        tint = item.tint ?: UI.colors.pureInverse,
+                    )
                 }
-            ) {
-                onSwitchTheme()
+                repeat(MenuColumns - rowItems.size) {
+                    Spacer(Modifier.weight(1f))
+                }
             }
-
-            Spacer(Modifier.weight(1f))
-
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_planned_payments,
-                label = stringResource(R.string.planned_payments)
-            ) {
-                nav.navigateTo(PlannedPaymentsScreen)
-            }
-
-            Spacer(Modifier.weight(1f))
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // Second Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.Top
-        ) {
-            Spacer(Modifier.weight(1f))
-
-            val context = LocalContext.current
-//        MoreMenuButton(
-//            icon = R.drawable.home_more_menu_reports,
-//            label = "Charts"
-//        ) {
-//            ivyContext.navigateTo(Screen.Charts)
-//        }
-
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_reports,
-                label = "Insights"
-            ) {
-                nav.navigateTo(InsightsScreen)
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_reports,
-                label = stringResource(R.string.reports),
-            ) {
-                nav.navigateTo(ReportScreen)
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_budgets,
-                label = stringResource(R.string.budgets),
-            ) {
-                nav.navigateTo(BudgetScreen)
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_loans,
-                label = stringResource(R.string.loans),
-            ) {
-                nav.navigateTo(LoansScreen)
-            }
-
-            Spacer(Modifier.weight(1f))
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // Third Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.Top
-        ) {
-            Spacer(Modifier.weight(1f))
-
-            MoreMenuButton(
-                icon = R.drawable.ic_notification_m,
-                label = "Spend\nNotes",
-            ) {
-                nav.navigateTo(SpendNotesScreen)
-            }
-
-            Spacer(Modifier.weight(RemainingRowWeight))
         }
     }
 }
 
-@Suppress("MagicNumber")
-private const val RemainingRowWeight = 4f
+private const val MenuColumns = 3
+private const val MenuLabelMaxLines = 2
+
+@Suppress("DataClassDefaultValues")
+private data class QuickAccessMenuItem(
+    @DrawableRes val icon: Int,
+    val label: String,
+    val backgroundColor: Color? = null,
+    val tint: Color? = null,
+    val onClick: () -> Unit,
+)
+
+@Composable
+private fun buildQuickAccessItems(
+    theme: Theme,
+    onSwitchTheme: () -> Unit,
+    onNavigate: (com.ivy.navigation.Screen) -> Unit,
+): List<QuickAccessMenuItem> {
+    return listOf(
+        QuickAccessMenuItem(
+            icon = R.drawable.home_more_menu_settings,
+            label = stringResource(R.string.settings),
+            onClick = { onNavigate(SettingsScreen) }
+        ),
+        QuickAccessMenuItem(
+            icon = R.drawable.home_more_menu_categories,
+            label = stringResource(R.string.categories),
+            onClick = { onNavigate(CategoriesScreen) }
+        ),
+        QuickAccessMenuItem(
+            icon = when (theme) {
+                Theme.LIGHT -> R.drawable.home_more_menu_light_mode
+                Theme.DARK -> R.drawable.home_more_menu_dark_mode
+                Theme.AMOLED_DARK -> R.drawable.home_more_menu_amoled_dark_mode
+                Theme.AUTO -> R.drawable.home_more_menu_auto_mode
+            },
+            label = when (theme) {
+                Theme.LIGHT -> stringResource(R.string.light_mode)
+                Theme.DARK -> stringResource(R.string.dark_mode)
+                Theme.AMOLED_DARK -> stringResource(R.string.amoled_mode)
+                Theme.AUTO -> stringResource(R.string.auto_mode)
+            },
+            backgroundColor = when (theme) {
+                Theme.LIGHT, Theme.AUTO -> UI.colors.pure
+                Theme.DARK, Theme.AMOLED_DARK -> UI.colors.pureInverse
+            },
+            tint = when (theme) {
+                Theme.LIGHT, Theme.AUTO -> UI.colors.pureInverse
+                Theme.DARK, Theme.AMOLED_DARK -> UI.colors.pure
+            },
+            onClick = onSwitchTheme
+        ),
+        QuickAccessMenuItem(
+            icon = R.drawable.home_more_menu_planned_payments,
+            label = stringResource(R.string.planned_payments),
+            onClick = { onNavigate(PlannedPaymentsScreen) }
+        ),
+        QuickAccessMenuItem(
+            icon = R.drawable.home_more_menu_reports,
+            label = "Insights",
+            onClick = { onNavigate(InsightsScreen) }
+        ),
+        QuickAccessMenuItem(
+            icon = R.drawable.home_more_menu_reports,
+            label = stringResource(R.string.reports),
+            onClick = { onNavigate(ReportScreen) }
+        ),
+        QuickAccessMenuItem(
+            icon = R.drawable.home_more_menu_budgets,
+            label = stringResource(R.string.budgets),
+            onClick = { onNavigate(BudgetScreen) }
+        ),
+        QuickAccessMenuItem(
+            icon = R.drawable.home_more_menu_loans,
+            label = stringResource(R.string.loans),
+            onClick = { onNavigate(LoansScreen) }
+        ),
+        QuickAccessMenuItem(
+            icon = R.drawable.ic_notification_m,
+            label = "Spend Notes",
+            onClick = { onNavigate(SpendNotesScreen) }
+        ),
+        QuickAccessMenuItem(
+            icon = R.drawable.ic_edit,
+            label = "Bulk Edit",
+            onClick = { onNavigate(BulkCategorizeScreen) }
+        ),
+    )
+}
 
 @Composable
 private fun MoreMenuButton(
     @DrawableRes icon: Int,
     label: String,
-
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     backgroundColor: Color = UI.colors.pure,
     tint: Color = UI.colors.pureInverse,
     expandPadding: Dp = 14.dp,
-
-    onClick: () -> Unit
 ) {
     Column(
+        modifier = modifier
+            .clip(UI.shapes.r4)
+            .clickableNoIndication(rememberInteractionSource()) {
+                onClick()
+            }
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         CircleButtonFilled(
@@ -579,11 +562,11 @@ private fun MoreMenuButton(
 
         Text(
             modifier = Modifier
-                .defaultMinSize(minWidth = 92.dp)
-                .clickableNoIndication(rememberInteractionSource()) {
-                    onClick()
-                },
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
             text = label,
+            maxLines = MenuLabelMaxLines,
+            overflow = TextOverflow.Ellipsis,
             style = UI.typo.c.style(
                 color = UI.colors.pureInverse,
                 fontWeight = FontWeight.ExtraBold,

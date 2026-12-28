@@ -46,6 +46,7 @@ sealed interface EditTransactionViewEvent {
     data class OnDescriptionChanged(val newDescription: String?) : EditTransactionViewEvent
     data class OnCategoryChanged(val newCategory: Category?) : EditTransactionViewEvent
     data class OnCategoriesChanged(val newCategories: List<Category>) : EditTransactionViewEvent
+    data class ReorderCategories(val reorderedCategories: List<Category>) : EditTransactionViewEvent
     data class OnAccountChanged(val newAccount: Account) : EditTransactionViewEvent
     data class OnToAccountChanged(val newAccount: Account) : EditTransactionViewEvent
     data class OnDueDateChanged(val newDueDate: LocalDateTime?) : EditTransactionViewEvent

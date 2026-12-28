@@ -2,6 +2,9 @@ package com.ivy.transactions
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -10,11 +13,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +40,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ivy.base.legacy.Theme
@@ -78,6 +87,7 @@ import com.ivy.wallet.ui.theme.GreenDark
 import com.ivy.wallet.ui.theme.components.BalanceRow
 import com.ivy.wallet.ui.theme.components.BalanceRowMedium
 import com.ivy.wallet.ui.theme.components.ItemIconMDefaultIcon
+import com.ivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.ivy.wallet.ui.theme.dynamicContrast
 import com.ivy.wallet.ui.theme.findContrastTextColor
 import com.ivy.wallet.ui.theme.isDarkColor
@@ -85,6 +95,8 @@ import com.ivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.ivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.ivy.wallet.ui.theme.modal.DeleteConfirmationModal
 import com.ivy.wallet.ui.theme.modal.DeleteModal
+import com.ivy.wallet.ui.theme.modal.IvyModal
+import com.ivy.wallet.ui.theme.modal.ModalNegativeButton
 import com.ivy.wallet.ui.theme.modal.edit.AccountModal
 import com.ivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.ivy.wallet.ui.theme.modal.edit.CategoryModal
@@ -176,6 +188,14 @@ fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
         onDelete = {
             viewModel.onEvent(TransactionsEvent.Delete(screen))
         },
+        onDeleteCategoryWithReassign = { targetCatId ->
+            viewModel.onEvent(
+                TransactionsEvent.DeleteCategoryWithReassign(
+                    screen = screen,
+                    targetCategoryId = targetCatId,
+                )
+            )
+        },
         onEditCategory = {
             viewModel.onEvent(TransactionsEvent.EditCategory(it))
         },
@@ -246,6 +266,7 @@ private fun BoxWithConstraintsScope.UI(
     onDelete: () -> Unit,
     deleteModal1Visible: Boolean,
     onDeleteModal1Visible: (Boolean) -> Unit,
+    onDeleteCategoryWithReassign: (UUID?) -> Unit = {},
 
     initWithTransactions: Boolean = false,
     treatTransfersAsIncomeExpense: Boolean = false,
@@ -443,9 +464,11 @@ private fun BoxWithConstraintsScope.UI(
     DeleteModals(
         account = account,
         category = category,
+        categories = categories,
         updateAccountNameConfirmation = updateAccountNameConfirmation,
         enableDeletionButton = enableDeletionButton,
         onDelete = onDelete,
+        onDeleteCategoryWithReassign = onDeleteCategoryWithReassign,
         skipAllModalVisible = skipAllModalVisible,
         onSkipAllModalVisible = {
             onSkipAllModalVisible(it)
@@ -521,36 +544,56 @@ private fun LazyListScope.choosePeriodModal(
     }
 }
 
+@Suppress("LongMethod", "LongParameterList")
 @Composable
 private fun BoxWithConstraintsScope.DeleteModals(
     deleteModal1Visible: Boolean,
     setDeleteModal1Visible: (Boolean) -> Unit,
     account: Account?,
     category: Category?,
+    categories: ImmutableList<Category>,
     updateAccountNameConfirmation: (String) -> Unit,
     enableDeletionButton: Boolean,
     onDelete: () -> Unit,
+    onDeleteCategoryWithReassign: (UUID?) -> Unit,
     skipAllModalVisible: Boolean,
     onSkipAllModalVisible: (Boolean) -> Unit,
     onSkipAllTransactions: (List<Transaction>) -> Unit,
     overdue: ImmutableList<Transaction> = persistentListOf(),
 ) {
     var deleteModal3Visible by remember { mutableStateOf(false) }
+    var targetCategoryId by remember(category) { mutableStateOf<UUID?>(null) }
 
-    DeleteModal(
-        visible = deleteModal1Visible,
-        title = stringResource(R.string.confirm_deletion),
-        description = if (account != null) {
-            stringResource(R.string.account_confirm_deletion_description)
-        } else {
-            stringResource(R.string.category_confirm_deletion_description)
-        },
-        dismiss = {
-            setDeleteModal1Visible(false)
+    if (account != null) {
+        DeleteModal(
+            visible = deleteModal1Visible,
+            title = stringResource(R.string.confirm_deletion),
+            description = stringResource(R.string.account_confirm_deletion_description),
+            dismiss = {
+                setDeleteModal1Visible(false)
+            }
+        ) {
+            deleteModal3Visible = true
         }
-    ) {
-        deleteModal3Visible = true
+    } else if (category != null) {
+        ReassignCategoryBeforeDeleteModal(
+            visible = deleteModal1Visible,
+            deletingCategory = category,
+            availableCategories = categories,
+            selectedTargetId = targetCategoryId,
+            onSelectTarget = { targetCategoryId = it },
+            dismiss = {
+                setDeleteModal1Visible(false)
+            },
+            onContinue = {
+                setDeleteModal1Visible(false)
+                deleteModal3Visible = true
+            }
+        )
     }
+
+    val targetName = categories.firstOrNull { it.id.value == targetCategoryId }?.name?.value
+        ?: "Uncategorized"
 
     DeleteConfirmationModal(
         visible = deleteModal3Visible,
@@ -561,7 +604,11 @@ private fun BoxWithConstraintsScope.DeleteModals(
                 account.name
             )
         } else {
-            stringResource(R.string.please_type_category_name, category?.name?.value ?: "")
+            val baseDesc = stringResource(
+                R.string.please_type_category_name,
+                category?.name?.value ?: ""
+            )
+            "$baseDesc\nExisting transactions will move to: $targetName."
         },
         hint = if (account != null) stringResource(id = R.string.account_name) else "Category name",
         onAccountNameChange = updateAccountNameConfirmation,
@@ -572,8 +619,13 @@ private fun BoxWithConstraintsScope.DeleteModals(
             setDeleteModal1Visible(false)
         }
     ) {
-        onDelete()
+        if (account != null) {
+            onDelete()
+        } else {
+            onDeleteCategoryWithReassign(targetCategoryId)
+        }
         updateAccountNameConfirmation("")
+        deleteModal3Visible = false
         setDeleteModal1Visible(false)
     }
 
@@ -587,6 +639,148 @@ private fun BoxWithConstraintsScope.DeleteModals(
     ) {
         onSkipAllTransactions(overdue)
         onSkipAllModalVisible(false)
+    }
+}
+
+@Composable
+@Suppress("LongParameterList", "MagicNumber")
+private fun BoxWithConstraintsScope.ReassignCategoryBeforeDeleteModal(
+    visible: Boolean,
+    deletingCategory: Category,
+    availableCategories: ImmutableList<Category>,
+    selectedTargetId: UUID?,
+    onSelectTarget: (UUID?) -> Unit,
+    onContinue: () -> Unit,
+    dismiss: () -> Unit,
+) {
+    val alternatives = availableCategories.filter { it.id != deletingCategory.id }
+
+    IvyModal(
+        id = UUID.nameUUIDFromBytes("reassign_cat_${deletingCategory.id.value}".toByteArray()),
+        visible = visible,
+        dismiss = dismiss,
+        PrimaryAction = {
+            ModalNegativeButton(
+                text = "Continue",
+                iconStart = R.drawable.ic_delete
+            ) {
+                onContinue()
+            }
+        }
+    ) {
+        Spacer(Modifier.height(28.dp))
+
+        Text(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            text = "Move Transactions First",
+            style = UI.typo.b1.style(
+                color = UI.colors.pureInverse,
+                fontWeight = FontWeight.ExtraBold
+            )
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            text = "Choose where to move existing transactions from " +
+                "\"${deletingCategory.name.value}\" before deleting it:",
+            style = UI.typo.c.style(color = Gray, fontWeight = FontWeight.Medium)
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 280.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ReassignTargetRow(
+                name = "Keep Uncategorized",
+                color = Gray,
+                iconId = null,
+                showCategoryIcon = false,
+                selected = selectedTargetId == null,
+                onClick = { onSelectTarget(null) }
+            )
+            alternatives.forEach { cat ->
+                ReassignTargetRow(
+                    name = cat.name.value,
+                    color = cat.color.value.toComposeColor(),
+                    iconId = cat.icon?.id,
+                    showCategoryIcon = true,
+                    selected = selectedTargetId == cat.id.value,
+                    onClick = { onSelectTarget(cat.id.value) }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(40.dp))
+    }
+}
+
+@Composable
+private fun ReassignTargetRow(
+    name: String,
+    color: Color,
+    iconId: String?,
+    showCategoryIcon: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(UI.shapes.r4)
+            .background(if (selected) UI.colors.pureInverse else UI.colors.medium)
+            .border(
+                width = 1.dp,
+                color = if (selected) UI.colors.pureInverse else UI.colors.medium,
+                shape = UI.shapes.r4
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (showCategoryIcon) {
+            ItemIconSDefaultIcon(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(color, CircleShape),
+                iconName = iconId,
+                defaultIcon = R.drawable.ic_custom_category_s,
+                tint = findContrastTextColor(color)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(color, CircleShape)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            modifier = Modifier.weight(1f),
+            text = name,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = UI.typo.b2.style(
+                color = if (selected) UI.colors.pure else UI.colors.pureInverse,
+                fontWeight = FontWeight.Bold
+            )
+        )
+        if (selected) {
+            Text(
+                text = "Selected",
+                style = UI.typo.c.style(
+                    color = UI.colors.pure,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+        }
     }
 }
 
